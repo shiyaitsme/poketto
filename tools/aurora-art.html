@@ -27,9 +27,10 @@
   .toast { position: absolute; top: 56px; right: 24px; max-width: min(460px, 80vw); margin: 0; font-size: 12px; line-height: 1.5; letter-spacing: .05em; color: var(--dim); opacity: 0; transition: opacity .5s; pointer-events: none; text-align: right; }
   .toast.on { opacity: 1; }
   .mark { position: absolute; top: 20px; left: 24px; margin: 0; pointer-events: none; font-size: 13px; letter-spacing: .18em; color: var(--dim); }
-  .mark { max-width: calc(100% - 290px); line-height: 1.6; }
+  .mark { max-width: calc(100% - 400px); line-height: 1.6; }
   .mark b { font-weight: 500; color: var(--fg); }
-  @media (max-width: 1100px) { .mark span { display: block; } }
+  @media (max-width: 1200px) { .mark span { display: block; } }
+  @media (max-width: 860px) { .mark { max-width: none; top: 56px; } }
   @media (max-width: 640px) { .mark { max-width: none; top: 56px; } .mark span { display: none; } }
   .tools { position: absolute; top: 14px; right: 16px; display: flex; gap: 4px; opacity: .45; transition: opacity .4s; }
   .tools:hover, .tools:focus-within { opacity: 1; }
@@ -41,12 +42,13 @@
 </head>
 <body>
 <canvas id="art" tabindex="0" role="img"
-  aria-label="Interactive generative aurora. 交互式生成极光。Like faint light in the night sky, it fades where you look and glows at the edge of your vision. Chase it and it slips away; stay still or look away and it gathers beside you. Press and hold, or hold the space bar, to draw it closer. Listen plays Earth's chorus, recorded in space, and the light pulses with it. 像夜空里暗淡的光，你直视的地方它变淡，余光里它亮起来。追它就躲开，静止或看向别处它就在旁边聚拢。按住不动或按住空格，光会靠近。聆听会播放在太空中录到的地球合唱，光随之脉动。"></canvas>
+  aria-label="Interactive generative aurora. 交互式生成极光。Like faint light in the night sky, it fades where you look and glows at the edge of your vision. Chase it and it slips away; stay still or look away and it gathers beside you. Press and hold, or hold the space bar, to draw it closer. Listen plays Earth's chorus, recorded in space, and the light pulses with it. Camera lets your face be your gaze, and closing your eyes draws the light closer. 像夜空里暗淡的光，你直视的地方它变淡，余光里它亮起来。追它就躲开，静止或看向别处它就在旁边聚拢。按住不动或按住空格，光会靠近。聆听会播放在太空中录到的地球合唱，光随之脉动。打开镜头后，你的脸朝向就是视线，闭上眼睛光会靠近。"></canvas>
 <canvas id="over" aria-hidden="true"></canvas>
 <div class="fallback" id="fallback" hidden><p>这个浏览器打不开 WebGL2，看不到极光。<br><i>WebGL2 is not available in this browser.</i></p></div>
 
 <p class="mark"><b>在地球另一端，和极光共振</b> <span>Resonating with the aurora, from the other end of the Earth</span></p>
 <div class="tools" role="group" aria-label="Controls 控制">
+  <button type="button" id="camBtn" aria-pressed="false" title="Let your face be your gaze 用镜头读你的视线">镜头 Camera</button>
   <button type="button" id="lisBtn" aria-pressed="false" title="Listen to Earth's chorus 聆听地球的合唱">聆听 Listen</button>
   <button type="button" id="fsBtn" title="Fullscreen 全屏">全屏 Full</button>
   <button type="button" id="shotBtn" title="Save frame 保存画面">存图 Save</button>
@@ -90,7 +92,7 @@
   var PEAK = 130;                       // km, typical 3 keV electrons
   // look: is your gaze (the pointer) on the sky. calm: have you been still for a while. chase: have you been chasing.
   var S = { time: test ? 6 : 0, life: .75, kick: 0, spd: 0, still: 0, look: 0, calm: 0, chase: 0, listen: 0,
-            mag: [0, 300], gaze: [0, .3, .95], hover: null, keyT: 0, coreX: 0, hold: 0, holding: false,
+            eyeHold: false, mag: [0, 300], gaze: [0, .3, .95], hover: null, keyT: 0, coreX: 0, hold: 0, holding: false,
             scale: .6, ft: 16, idle: 0, seenBright: false, W: 1, H: 1 };
   var dbg = null;
   if (/[?&]debug\b/.test(location.search)) { dbg = document.createElement('pre'); dbg.style.cssText = 'position:absolute;left:24px;bottom:34px;margin:0;font:12px/1.4 monospace;color:#f3b6e6;z-index:9;pointer-events:none'; document.body.appendChild(dbg); }
@@ -125,22 +127,26 @@
   /* ---- input: the pointer is your gaze ---- */
   function local(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
   var lastP = null;
+  var cam = null;                               // camera gaze, see below; while it is on, the pointer no longer moves the gaze
+  function camOn() { return !!(cam && cam.on); }
   cv.addEventListener('pointermove', function (e) {
+    if (camOn()) return;
     var p = local(e);
     if (lastP) S.kick += Math.hypot(p[0] - lastP[0], p[1] - lastP[1]) / S.H;
     lastP = p; S.hover = p; S.keyT = 0;
   });
-  cv.addEventListener('pointerdown', function (e) { var p = local(e); lastP = p; S.hover = p; S.keyT = 0; S.holding = true; });
+  cv.addEventListener('pointerdown', function (e) { S.holding = true; if (camOn()) return; var p = local(e); lastP = p; S.hover = p; S.keyT = 0; });
   cv.addEventListener('pointerup', function (e) {
     S.holding = false;
-    if (e.pointerType !== 'mouse') { S.hover = null; lastP = null; }   // lifting a finger is looking away
+    if (e.pointerType !== 'mouse' && !camOn()) { S.hover = null; lastP = null; }   // lifting a finger is looking away
   });
-  cv.addEventListener('pointerleave', function () { S.hover = null; lastP = null; S.holding = false; });
-  cv.addEventListener('pointercancel', function () { S.hover = null; lastP = null; S.holding = false; });
+  cv.addEventListener('pointerleave', function () { S.holding = false; if (!camOn()) { S.hover = null; lastP = null; } });
+  cv.addEventListener('pointercancel', function () { S.holding = false; if (!camOn()) { S.hover = null; lastP = null; } });
   cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });   // long press on touch screens
   cv.addEventListener('keydown', function (e) {
     if (e.key === ' ' || e.key === 'Enter') { S.holding = true; e.preventDefault(); }
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    else if ((e.key === 'c' || e.key === 'C') && camOn()) { camCalibrate(); }
+    else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !camOn()) {
       S.hover = [S.W * (e.key === 'ArrowLeft' ? .25 : .75), S.H * .35]; lastP = null; S.kick += .1; S.keyT = 4; e.preventDefault();
     }
   });
@@ -223,6 +229,114 @@
     envH += (lv[1] - envH) * Math.min(dt * (lv[1] > envH ? 1.2 : .5), 1);
   }
 
+  /* ---- camera: your face is your gaze. Frames are analysed in this browser only; nothing is recorded or sent. ---- */
+  // Face tracking is MediaPipe Face Landmarker (Apache 2.0), loaded from a CDN when you press the button.
+  var MP_HOSTS = ['https://cdn.jsdelivr.net/npm', 'https://fastly.jsdelivr.net/npm', 'https://unpkg.com'];
+  var MP_PKG = '@mediapipe/tasks-vision@1.3.0';
+  var MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+  // Tuning. yaw/pitch are nose offsets relative to the calibrated straight-ahead pose:
+  // GAIN maps them to the screen, AWAY is how far you turn before it counts as looking away, CLOSED is the blink score for closed eyes.
+  var CAMT = { gainX: 2.4, gainY: 2.2, awayX: .30, awayY: .28, closed: .5, closedFor: .5, lostFor: .6, every: 66 };
+  var faceLM = null, faceLMLoading = null;
+  function loadFaceLM() {
+    if (faceLM) return Promise.resolve(faceLM);
+    if (faceLMLoading) return faceLMLoading;
+    var i = 0;
+    function tryHost() {
+      var base = MP_HOSTS[i] + '/' + MP_PKG;
+      return import(base + '/vision_bundle.mjs').then(function (m) {
+        return m.FilesetResolver.forVisionTasks(base + '/wasm').then(function (fs) {
+          var opts = function (dlg) { return { baseOptions: { modelAssetPath: MP_MODEL, delegate: dlg }, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true }; };
+          return m.FaceLandmarker.createFromOptions(fs, opts('GPU')).catch(function () { return m.FaceLandmarker.createFromOptions(fs, opts('CPU')); });
+        });
+      }).catch(function (e) { if (++i < MP_HOSTS.length) return tryHost(); throw e; });
+    }
+    faceLMLoading = tryHost().then(function (lm) { faceLM = lm; return lm; }, function (e) { faceLMLoading = null; throw e; });
+    return faceLMLoading;
+  }
+  function camCalibrate() { if (cam) { cam.cal = []; cam.base = null; toast('请正对屏幕，校准一下 · Face the screen for a moment'); } }
+  function camStop(msg) {
+    if (cam) { if (cam.stream) cam.stream.getTracks().forEach(function (t) { t.stop(); }); if (cam.video.parentNode) cam.video.remove(); }
+    cam = null; S.hover = null; S.eyeHold = false; lastP = null;
+    $('camBtn').setAttribute('aria-pressed', 'false');
+    if (msg) toast(msg);
+  }
+  function camStart() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('这个浏览器不能用摄像头 · This browser cannot use the camera'); return; }
+    var video = document.createElement('video');
+    video.muted = true; video.playsInline = true; video.setAttribute('playsinline', '');
+    video.style.cssText = dbg ? 'position:absolute;right:16px;bottom:16px;width:160px;transform:scaleX(-1);opacity:.7;z-index:9;pointer-events:none' : 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none';
+    var me = cam = { on: false, video: video, stream: null, cal: [], base: null, last: 0, seen: 0, lost: 9, closedT: 0,
+                     face: false, yaw: 0, pitch: 0, eyes: 0, gx: S.W / 2, gy: S.H * .35, away: true };
+    $('camBtn').setAttribute('aria-pressed', 'true');
+    toast('画面只在你的电脑里分析，不录制、不上传。正在打开镜头 · The camera is analysed on this computer only, never recorded or sent. Opening');
+    navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false }).then(function (stream) {
+      if (cam !== me) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      me.stream = stream; video.srcObject = stream; document.body.appendChild(video);
+      var pl = video.play(); if (pl && pl.catch) pl.catch(function () {});
+      toast('正在载入人脸识别（第一次要几秒）· Loading face tracking, a few seconds the first time');
+      return loadFaceLM().then(function () {
+        if (cam !== me) return;
+        me.on = true; S.hover = null; lastP = null;
+        camCalibrate();
+      });
+    }).catch(function (e) {
+      if (cam !== me) return;
+      var denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+      camStop(denied ? '没有拿到摄像头权限 · Camera permission was denied'
+             : e && e.name === 'NotFoundError' ? '没有找到摄像头 · No camera found'
+             : '人脸识别没能载入，需要联网 · Face tracking could not load (it needs the internet)');
+    });
+  }
+  $('camBtn').addEventListener('click', function () { if (cam) camStop('镜头已关闭 · Camera off'); else camStart(); });
+
+  // Head pose from four landmarks: nose tip (1), outer eye corners (33, 263), forehead (10) and chin (152).
+  function headPose(L) {
+    var n = L[1], a = L[33], b = L[263], t = L[10], c = L[152];
+    var ex = (a.x + b.x) / 2, ed = Math.hypot(a.x - b.x, a.y - b.y) || 1e-3, fh = Math.abs(c.y - t.y) || 1e-3;
+    return [(n.x - ex) / ed, (n.y - (t.y + c.y) / 2) / fh];
+  }
+  function blendScore(res, name) {
+    var b = res.faceBlendshapes && res.faceBlendshapes[0]; if (!b) return 0;
+    for (var i = 0; i < b.categories.length; i++) if (b.categories[i].categoryName === name) return b.categories[i].score;
+    return 0;
+  }
+  function camStep(dt) {
+    if (!camOn()) return;
+    var now = performance.now(), v = cam.video;
+    if (v.readyState >= 2 && now - cam.last >= CAMT.every) {
+      cam.last = now;
+      var res = null; try { res = faceLM.detectForVideo(v, now); } catch (e) {}
+      var L = res && res.faceLandmarks && res.faceLandmarks[0];
+      if (L) {
+        var pose = headPose(L);
+        cam.face = true; cam.lost = 0;
+        cam.eyes = Math.min(blendScore(res, 'eyeBlinkLeft'), blendScore(res, 'eyeBlinkRight'));
+        if (!cam.base) {                        // calibrate: average about one second of straight-ahead pose
+          cam.cal.push(pose);
+          if (cam.cal.length >= 15) {
+            var sy = 0, sp = 0; cam.cal.forEach(function (q) { sy += q[0]; sp += q[1]; });
+            cam.base = [sy / cam.cal.length, sp / cam.cal.length];
+            toast('好了。看向别处，或闭上眼睛 · Ready. Look away, or close your eyes');
+          }
+        } else {
+          // the camera sees you mirrored: turning to your left moves your nose to the image's right
+          cam.yaw = pose[0] - cam.base[0]; cam.pitch = pose[1] - cam.base[1];
+          var tx = S.W * (.5 - cam.yaw * CAMT.gainX), ty = S.H * (.35 + cam.pitch * CAMT.gainY);
+          var px = cam.gx, py = cam.gy;
+          cam.gx += (tx - cam.gx) * .45; cam.gy += (ty - cam.gy) * .45;       // per detection, about 0.2 s of smoothing
+          if (!cam.away) S.kick += Math.hypot(cam.gx - px, cam.gy - py) / S.H;
+          cam.away = Math.abs(cam.yaw) > CAMT.awayX || Math.abs(cam.pitch) > CAMT.awayY;
+        }
+      } else { cam.face = false; }
+    }
+    if (!cam.face) cam.lost += dt;
+    cam.closedT = cam.face && cam.eyes > CAMT.closed ? cam.closedT + dt : 0;
+    S.eyeHold = cam.closedT > CAMT.closedFor;                 // eyes closed for half a second: it comes closer
+    var looking = cam.base && cam.lost < CAMT.lostFor && !cam.away && !S.eyeHold;
+    S.hover = looking ? [Math.max(0, Math.min(S.W, cam.gx)), Math.max(0, Math.min(S.H, cam.gy))] : null;
+  }
+
   /* ---- fullscreen / save ---- */
   $('fsBtn').addEventListener('click', function () {
     if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
@@ -301,10 +415,12 @@
     gl.viewport(0, 0, cv.width, cv.height);
 
     // hold: pressing and staying still draws the light closer. It gathers over ~3 s and lets go over ~5 s, like a breath.
-    S.hold += ((S.holding ? 1 : 0) - S.hold) * Math.min(dt * (S.holding ? .6 : .3), 1);
+    var holding = S.holding || S.eyeHold;
+    S.hold += ((holding ? 1 : 0) - S.hold) * Math.min(dt * (holding ? .6 : .3), 1);
     var hold = TH !== null ? TH : S.hold;
     if (S.keyT > 0) { S.keyT -= dt; if (S.keyT <= 0) S.hover = null; }
     listenStep(dt);
+    camStep(dt);
 
     // gaze: where the pointer rests is where you are looking. Looking at the ground, or away from the page, is looking away.
     if (dt > 0) {
@@ -312,7 +428,7 @@
       S.still = S.spd < .06 ? S.still + dt : 0;
       var onSky = S.hover ? gazeAt(S.hover[0], S.hover[1]) : false;
       S.look += ((onSky ? 1 : 0) - S.look) * Math.min(dt * (onSky ? .9 : .45), 1);
-      var calmT = (!onSky || S.still > 1.5 || S.holding) ? 1 : 0;
+      var calmT = (!onSky || S.still > 1.5 || holding) ? 1 : 0;
       S.calm += (calmT - S.calm) * Math.min(dt * (calmT > S.calm ? .5 : 1.2), 1);
       var chaseT = S.spd > .25 ? 1 : 0;
       S.chase += (chaseT - S.chase) * Math.min(dt * (chaseT > S.chase ? .6 : .4), 1);
@@ -346,7 +462,8 @@
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     drawOverlay(W, H, d);
     if (dbg) dbg.textContent = 'life ' + S.life.toFixed(2) + '  look ' + S.look.toFixed(2) + '  calm ' + S.calm.toFixed(2) + '  chase ' + S.chase.toFixed(2) + '  speed ' + S.spd.toFixed(2) +
-      '\nlisten ' + S.listen.toFixed(2) + (snd ? '  low ' + snd.lv[0].toFixed(2) + '  high ' + snd.lv[1].toFixed(2) : '') + '  pulse ' + envL.toFixed(2) + '  chirp ' + envH.toFixed(2);
+      '\nlisten ' + S.listen.toFixed(2) + (snd ? '  low ' + snd.lv[0].toFixed(2) + '  high ' + snd.lv[1].toFixed(2) : '') + '  pulse ' + envL.toFixed(2) + '  chirp ' + envH.toFixed(2) +
+      (cam ? '\ncamera ' + (cam.on ? (cam.base ? (cam.face ? 'face' : 'no face') : 'calibrating') : 'loading') + '  yaw ' + cam.yaw.toFixed(2) + '  pitch ' + cam.pitch.toFixed(2) + '  eyes ' + cam.eyes.toFixed(2) + (cam.away ? '  away' : '') + (S.eyeHold ? '  closed' : '') : '');
   }
   function frame(now) {
     var dt = Math.min((now - last) / 1000, .1); last = now;
@@ -360,7 +477,7 @@
   }
   if (test) { S.scale = .5; var m = /[?&]life=([\d.]+)/.exec(location.search); if (m) S.life = +m[1]; tA = 3; }
   requestAnimationFrame(frame);
-  window.__aurora = S; window.__listen = function () { return snd ? { on: snd.on, loaded: !!snd.buf, lv: snd.lv.slice(), raw: (snd.raw || []).slice(), envL: envL, envH: envH } : null; };
+  window.__aurora = S; window.__cam = function () { return cam; }; window.__headPose = headPose; window.__camT = CAMT; window.__listen = function () { return snd ? { on: snd.on, loaded: !!snd.buf, lv: snd.lv.slice(), raw: (snd.raw || []).slice(), envL: envL, envH: envH } : null; };
 })();
 </script>
 </body>
