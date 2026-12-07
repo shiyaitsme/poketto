@@ -99,7 +99,7 @@ assets/           共享设计样式、纸张与笔刷效果、工具脚本
 - 高度剖面：能量到高度取近似表（0.1 keV 250 km、1 keV 160 km、10 keV 110 km、100 keV 85 km，按对数插值）。颜色分段：粉紫在约 100 km 以下，绿约 100 到 200 km，红约 150 km 以上，为教学用的粗略划分。
 
 ### 艺术版：在地球另一端，和极光共振（英文名 Impossible Aurora；`tools/aurora-art.html`）
-独立的展示作品，不在 `tools.json` 里，也不依赖 `poketto.css`。概念：在极光到不了的地方，观众与极光共振。2026-12 起加入两个真实现象：一是「余光效应」，暗淡的光直视反而看不清，用余光看更清楚（视网膜边缘的视杆细胞对弱光更敏感）；二是「地球的合唱」，范艾伦探测器在辐射带里录到的等离子体波，这种波会把电子推进大气，形成脉动极光。地址：`/tools/aurora-art.html`。
+独立的展示作品，不在 `tools.json` 里，也不依赖 `poketto.css`。概念：在极光到不了的地方，观众与极光共振。2026-12 起加入两个真实现象：一是「余光效应」，暗淡的光直视反而看不清，用余光看更清楚（视网膜边缘的视杆细胞对弱光更敏感）；二是「地球的合唱」，范艾伦探测器在辐射带里录到的等离子体波，这种波会把电子推进大气，形成脉动极光。地址：https://poketto.shiya9863.workers.dev/tools/aurora-art.html （首页上没有入口）。
 
 **文案**（由她定）
 - 标题：「在地球另一端，和极光共振 / Resonating with the aurora, from the other end of the Earth」。
@@ -163,6 +163,7 @@ Music powered by BreakingCopyright: https://breakingcopyright.com
 没有浏览器时，可用 Playwright 把 `tools/aurora.html`、`assets/poketto.css`、`assets/poketto.js` 通过路由喂给无头浏览器渲染并截图。软件渲染下着色器较慢，等 8 到 9 秒再截图。着色器变量不能用 `gl_` 开头的名字。
 
 ## 部署
+线上地址：https://poketto.shiya9863.workers.dev/ （Cloudflare Workers 默认的 workers.dev 域名）。
 
 静态页面可以由 Worker 的 assets 一起发出（见 `wrangler.jsonc`）。`tools/timeline.html` 的「我的事件」在能连上 `/api/timeline` 时存在 KV（绑定 `TIMELINE_KV`，键 `mine`）。
 

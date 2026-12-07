@@ -1,6 +1,7 @@
 # Poketto · 口袋工具箱
 
 收藏小型交互式可视化工具的静态网站，部署在 Cloudflare Workers（见 `wrangler.jsonc`、`worker.js`）。每个工具是 `tools/` 下一个独立 HTML。完整说明在 `README.md`，这里只写做事时要知道的东西。
+线上地址：https://poketto.shiya9863.workers.dev/ ；艺术版：https://poketto.shiya9863.workers.dev/tools/aurora-art.html （首页没有入口，她要链接时直接给完整网址）。
 
 ## 怎么协作
 
