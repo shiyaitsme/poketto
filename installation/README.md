@@ -4,7 +4,9 @@
 
 ## 共振：和网页版连在一起
 
-装置和网页版连在同一个「共振」房间里（`worker.js` 的 `Resonance`）。展厅里有人拿开磁铁引发亚暴，所有正在看网页的人那边也会爆发，并出现「地球另一端，有人松开了手。」；网页上有人松手，展厅的投影也会爆发，出现同一句话。`aurora` 里的 `ws1`（WebSocket DAT）负责连接，`debug` 里显示 `resonance connected` 和收发次数。想让装置单独运行，关掉 `ws1` 的 Active。地址写成 `poketto.shiya9863.workers.dev/api/resonance?from=td`，端口 443，前面不能加 `wss://`，TD 加了前缀会连不上。
+装置和网页版连在同一个「共振」房间里（`worker.js` 的 `Resonance`）。展厅里有人拿开磁铁引发亚暴，所有正在看网页的人那边也会爆发，并出现「地球另一端，有人松开了手。」；网页上有人松手，展厅的投影也会爆发，出现同一句话。`aurora` 里的 `ws1`（WebSocket DAT）负责连接，`debug` 里显示 `resonance connected` 和收发次数。想让装置单独运行，关掉 `ws1` 的 Active。
+
+**连不上（`resonance offline`）：** 她那边的网络会在加密握手时直接重置到 `workers.dev` 的连接。浏览器能用，是因为走了系统代理（127.0.0.1:7897）；TouchDesigner 不走系统代理，所以连不上。在家测试时，把代理软件的 TUN 模式（也叫虚拟网卡或增强模式）打开，让所有程序都走代理。展览现场的网络如果能直接访问 `workers.dev`，就不需要这一步。地址写成 `poketto.shiya9863.workers.dev/api/resonance?from=td`，端口 443，前面不能加 `wss://`，TD 加了前缀会连不上。
 
 ## 文件
 
