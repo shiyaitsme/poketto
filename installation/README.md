@@ -34,6 +34,20 @@ GY-271 的 VCC 接 Arduino 的 5V，GND 接 GND，SDA 接 A4，SCL 接 A5。板�
 4. **试玩。** 鼠标放在 `aurora` 的画面上，光幕会跟着走；按住再松开，引发亚暴。拿磁铁靠近传感器，`debug` 里的 disturbance 会升高，超过 40 µT 显示 `magnet on`。停几秒，再拿开，亚暴爆发。
 5. **投影。** 选中 `window1`，点 Open 打开窗口，拖到投影仪那块屏幕上。
 
+## 让 Kiro 连上你的 TouchDesigner
+
+用的是第三方开源工具 touchdesigner-mcp v2.3.0（作者 8beeeaaat，不是 Derivative 官方出的）。连上以后，Kiro 能直接读你的网络、建节点、改参数、看报错、截取画面。
+- TD 组件下载在 `~/TouchDesigner/touchdesigner-mcp-td/`，不要移动里面的文件。
+- Kiro 的配置在 `~/.kiro/settings/mcp.json` 的 `touchdesigner` 一项，版本固定为 2.3.0。
+- 在 TD 的 Textport 里运行下面这行，再保存项目（Cmd+S）：
+
+  ```
+  exec(open('/Users/shiyali/Downloads/poketto/installation/td/connect_kiro.py').read())
+  ```
+
+- **安全：** 这个组件会执行收到的任何 Python 代码，而且 TD 的 Web Server DAT 会监听所有网络接口，同一个 Wi-Fi 里的人原本也能连上。我在下载的副本里加了一道本机检查（`modules/mcp/controllers/api_controller.py`，搜 `Local guard`），只回应这台 Mac，也拒绝网页发来的请求。测过：本机能通，局域网 IP 和网页请求都返回 403。以后升级这个组件，要重新加上这道检查。
+- **断开：** 删掉 `/project1/mcp_webserver_base`，或者关掉里面的 `mpc_webserver`。
+
 ## 调参
 
 都在 `td/state.py` 开头，改完保存，TouchDesigner 会自动重新载入：
