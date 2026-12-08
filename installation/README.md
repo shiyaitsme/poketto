@@ -6,7 +6,13 @@
 
 装置和网页版连在同一个「共振」房间里（`worker.js` 的 `Resonance`）。展厅里有人拿开磁铁引发亚暴，所有正在看网页的人那边也会爆发，并出现「地球另一端，有人松开了手。」；网页上有人松手，展厅的投影也会爆发，出现同一句话。`aurora` 里的 `ws1`（WebSocket DAT）负责连接，`debug` 里显示 `resonance connected` 和收发次数。想让装置单独运行，关掉 `ws1` 的 Active。
 
-**连不上（`resonance offline`）：** 她那边的网络会在加密握手时直接重置到 `workers.dev` 的连接。浏览器能用，是因为走了系统代理（127.0.0.1:7897）；TouchDesigner 不走系统代理，所以连不上。在家测试时，把代理软件的 TUN 模式（也叫虚拟网卡或增强模式）打开，让所有程序都走代理。展览现场的网络如果能直接访问 `workers.dev`，就不需要这一步。地址写成 `poketto.shiya9863.workers.dev/api/resonance?from=td`，端口 443，前面不能加 `wss://`，TD 加了前缀会连不上。
+**在家连不上（`resonance offline`）：** 她那边的网络会在加密握手时直接重置到 `workers.dev` 的连接。浏览器能用，是因为走了系统代理（127.0.0.1:7897）；TouchDesigner 不走系统代理。不想开 TUN 模式的话，用本机中转（`bridge/resonance-bridge.mjs`）：TD 连本机的 8790 端口，中转程序再通过代理连到线上。搭网络时把那一行换成：
+
+```
+AURORA_BRIDGE = True; exec(open('/Users/shiyali/Downloads/poketto/installation/td/build.py').read())
+```
+
+TD 会自动启动中转程序（已经在运行就不重复启动），日志在 `/tmp/resonance-bridge.log`。它只监听本机，只转发 `/api/resonance`。TD 关掉后它还会留在后台，占用很少；要停掉，在终端运行 `pkill -f resonance-bridge`。代理端口不是 7897 的话，先自己运行 `node installation/bridge/resonance-bridge.mjs --proxy=http://127.0.0.1:端口`。展览现场能直接访问 `workers.dev`，就用原来那一行，不需要中转。
 
 ## 文件
 
@@ -65,6 +71,7 @@ GY-271 的 VCC 接 Arduino 的 5V，GND 接 GND，SDA 接 A4，SCL 接 A5。板�
 
 - 用一个临时项目启动 TouchDesigner，让 `build.py` 自动运行：网络建好，着色器编译，没有错误和警告，1280×720 约 57 帧。
 - 画面和网页版一致，包括地平线山脊和粉色光晕。
+- 共振（线上，经本机中转）：真实浏览器打开线上页面，松手后 TD 收到并爆发；TD 松手，浏览器收到并显示那句话。TD 能自己启动中转程序。
 - 共振：对着本地 `wrangler dev` 测过，网页发来的亚暴 TD 收到并爆发、显示那句话（宋体，和网页一致）；TD 松手，网页收到。
 - 用模拟的串口数据测了磁铁：安静时 `magnet off`；磁场偏移约 100 µT 时 `magnet on`，约 2 秒后 hold 达到 0.83；拿开后 sub 约 0.8 秒升到 0.58，之后慢慢退去。
 

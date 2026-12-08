@@ -105,8 +105,28 @@ def onReceiveText(dat, rowIndex, message):
 '''
 ws = c.create(websocketDAT, 'ws1')
 ws.nodeX, ws.nodeY = 250, -400
-RES_URL = globals().get('AURORA_RES_URL') or 'poketto.shiya9863.workers.dev/api/resonance?from=td'   # no ws:// prefix; port 443 means secure
-setp(ws, netaddress=RES_URL, port=globals().get('AURORA_RES_PORT') or 443,
+# Address without a ws:// prefix (TouchDesigner will not connect with one); port 443 means secure.
+# AURORA_BRIDGE = True goes through installation/bridge/resonance-bridge.mjs on this computer instead,
+# for networks where workers.dev only works through a proxy.
+if globals().get('AURORA_BRIDGE'):
+    RES_URL, RES_PORT = '127.0.0.1/api/resonance?from=td', 8790
+    # start the bridge unless one is already listening (it keeps running after TouchDesigner closes; it is tiny)
+    import socket, subprocess
+    probe = socket.socket()
+    probe.settimeout(.3)
+    running = probe.connect_ex(('127.0.0.1', 8790)) == 0
+    probe.close()
+    if not running:
+        node = next((n for n in ('/usr/local/bin/node', '/opt/homebrew/bin/node') if os.path.exists(n)), 'node')
+        bridge = os.path.join(os.path.dirname(TD_DIR), 'bridge', 'resonance-bridge.mjs')
+        subprocess.Popen([node, bridge], stdout=open('/tmp/resonance-bridge.log', 'a'), stderr=subprocess.STDOUT,
+                         start_new_session=True)
+        print('aurora: started the resonance bridge (log: /tmp/resonance-bridge.log)')
+else:
+    RES_URL, RES_PORT = 'poketto.shiya9863.workers.dev/api/resonance?from=td', 443
+RES_URL = globals().get('AURORA_RES_URL') or RES_URL
+RES_PORT = globals().get('AURORA_RES_PORT') or RES_PORT
+setp(ws, netaddress=RES_URL, port=RES_PORT,
      callbacks=cb.name, active=True)
 
 dbg = c.create(textDAT, 'debug')
@@ -117,6 +137,6 @@ win.nodeX, win.nodeY = 300, 0
 win.par.winop = c.path
 win.par.winw, win.par.winh = W, H
 
-print('aurora: built /project1/aurora and /project1/window1')
+print('aurora: built /project1/aurora and /project1/window1, resonance via ' + RES_URL + ':' + str(RES_PORT))
 if MISSING:
     print('aurora: these parameters were not found (TouchDesigner version difference): ' + ', '.join(MISSING))
