@@ -42,13 +42,13 @@
 </head>
 <body>
 <canvas id="art" tabindex="0" role="img"
-  aria-label="Interactive generative aurora. 交互式生成极光。Like faint light in the night sky, it fades where you look and glows at the edge of your vision. Chase it and it slips away; stay still or look away and it gathers beside you. Press and hold, or hold the space bar, to draw it closer. Listen plays Earth's chorus, recorded in space, and the light pulses with it. Camera lets your face be your gaze, and closing your eyes draws the light closer. 像夜空里暗淡的光，你直视的地方它变淡，余光里它亮起来。追它就躲开，静止或看向别处它就在旁边聚拢。按住不动或按住空格，光会靠近。聆听会播放在太空中录到的地球合唱，光随之脉动。打开镜头后，你的脸朝向就是视线，闭上眼睛光会靠近。"></canvas>
+  aria-label="Interactive generative aurora. 交互式生成极光。Aurora curtains are strung along Earth's magnetic field lines; here your hand holds one. Move the pointer, or your hand with Camera on, and the curtains gather and follow. Press and hold, or close your hand, to store energy; release to set off a substorm. Wave wildly and the light tears apart. Listen plays Earth's chorus, recorded in space, and the light pulses with it. 极光沿着地球的磁力线排列，这里由你的手握住一根。移动鼠标，或打开镜头用手，光幕会聚过来跟着你。按住或握拳积蓄能量，松开引发一次亚暴。乱挥手，光会被扯碎。聆听会播放在太空中录到的地球合唱，光随之脉动。"></canvas>
 <canvas id="over" aria-hidden="true"></canvas>
 <div class="fallback" id="fallback" hidden><p>这个浏览器打不开 WebGL2，看不到极光。<br><i>WebGL2 is not available in this browser.</i></p></div>
 
 <p class="mark"><b>在地球另一端，和极光共振</b> <span>Resonating with the aurora, from the other end of the Earth</span></p>
 <div class="tools" role="group" aria-label="Controls 控制">
-  <button type="button" id="camBtn" aria-pressed="false" title="Let your face be your gaze 用镜头读你的视线">镜头 Camera</button>
+  <button type="button" id="camBtn" aria-pressed="false" title="Use your hand to hold the light 用手握住极光">镜头 Camera</button>
   <button type="button" id="lisBtn" aria-pressed="false" title="Listen to Earth's chorus 聆听地球的合唱">聆听 Listen</button>
   <button type="button" id="fsBtn" title="Fullscreen 全屏">全屏 Full</button>
   <button type="button" id="shotBtn" title="Save frame 保存画面">存图 Save</button>
@@ -56,7 +56,7 @@
 
 <p class="toast" id="toast" role="status" aria-live="polite"></p>
 
-<p class="line" id="lineA" aria-live="polite"><span class="zh">别追它。它会在你身边亮起来。</span><span class="en">Don't chase it. It glows beside you.</span><span class="hint">看向别处，或按住不动 · Look away, or hold still</span><span class="hint">右上角「聆听」，最好戴上耳机 · Listen, ideally with headphones</span></p>
+<p class="line" id="lineA" aria-live="polite"><span class="zh">抬起手，握住一道极光。</span><span class="en">Raise your hand. Hold a curtain of light.</span><span class="hint">慢慢移动，它跟着你。握紧，再松开 · Move slowly, it follows you. Hold, then let go</span><span class="hint">右上角「镜头」用你的手，「聆听」最好戴上耳机 · Camera, to use your hand · Listen, ideally with headphones</span></p>
 <p class="line" id="lineB" aria-live="polite"><span class="zh">共振停了。想象需要被一直维系。</span><span class="en">The resonance has stopped. Imagination has to be kept alive.</span></p>
 <p class="credit">地球的合唱 Earth's chorus: Van Allen Probes A, EMFISIS Waves, University of Iowa, 2014-03-02 · CC BY 3.0 · <a href="http://www-pw.physics.uiowa.edu/rbsp/audio" target="_blank" rel="noopener">www-pw.physics.uiowa.edu/rbsp/audio</a></p>
 
@@ -67,7 +67,7 @@
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var test = /[?&]test\b/.test(location.search);   // ?test freezes the clock for screenshots
 
-  var FS = "#version 300 es\nprecision highp float;\nout vec4 o;\nuniform vec2 R, uMag;\nuniform float T, uYaw, uPitch, uTan, uPeak, uAct, uEye, uLook, uCalm, uListen, uPulse;\nuniform vec3 uGaze;\nuniform int uPal, uGround;\nuniform float uCore, uCoreX, uGrain, uHold;\n\nconst float PI = 3.14159265;\n// per palette: low / mid / high altitude colours\nconst vec3 PL[12] = vec3[12](\n  vec3(1.0,1.0,.88), vec3(.99,.60,.86), vec3(.62,.78,1.0),   // photo (from reference image): yellow-white, pink, cyan-white\n  vec3(.95,.42,.80), vec3(.30,1.0,.48), vec3(.95,.22,.28),   // physical: N2 pink, O green, O red\n  vec3(.45,.72,1.0), vec3(.45,.95,.95), vec3(.66,.46,.95),   // ice\n  vec3(1.0,.55,.35), vec3(.98,.25,.38), vec3(.72,.22,.62));  // ember\nconst vec3 SZ[4] = vec3[4](vec3(.41,.37,.50), vec3(.03,.05,.13), vec3(.04,.07,.19), vec3(.09,.04,.12));\nconst vec3 SHZ[4] = vec3[4](vec3(.455,.435,.57), vec3(.10,.12,.24), vec3(.13,.19,.35), vec3(.23,.10,.20));\n\nfloat h11(float n){ return fract(sin(n*12.9898)*43758.5453); }\nfloat h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }\nfloat n1(float x){ float i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(h11(i),h11(i+1.),f); }\nfloat n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);\n  return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }\nfloat fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*n2(p); p=p*2.03+vec2(5.2,1.3); a*=.5; } return s; }\nfloat sst(float a,float b,float x){ float t=clamp((x-a)/(b-a),0.,1.); return t*t*(3.-2.*t); }\n\nvec3 emitCol(float h){\n  float wl=1.-sst(95.,115.,h), wm=sst(90.,105.,h)*(1.-sst(170.,250.,h)), wh=sst(150.,240.,h);\n  float s=max(wl+wm+wh,1e-3);\n  return (wl*PL[uPal*3]+wm*PL[uPal*3+1]+wh*PL[uPal*3+2])/s;\n}\n\n// Volumetric curtains: march through horizontal slabs between 88 and 330 km altitude.\n// Each curtain is a thin sheet whose centre line wanders, leans and twists with height.\nvec3 aurora(vec3 rd, float dither){\n  if(rd.y<.015) return vec3(0.);\n  const int N=24;\n  float h0=88., h1=330., dh=(h1-h0)/float(N);\n  float Tm=T*(.55+.7*uAct), ry=max(rd.y,.05);\n  float sgL=max(8.,uPeak*.11), sgH=max(28.,uPeak*.40);\n  vec3 acc=vec3(0.);\n  for(int i=0;i<N;i++){\n    float h=h0+(float(i)+dither)*dh;\n    float s=h/rd.y;\n    if(s>1500.) break;\n    float d=h-uPeak;\n    float sg=d<0.?sgL:sgH;\n    float prof=exp(-d*d/(2.*sg*sg))+.30*exp(-pow((h-uPeak-85.)/75.,2.));\n\n    {\n      vec2 qp=rd.xz*s;\n      float sx=34.+.16*(h-90.), sz=40.;\n      float dxc=qp.x-uCoreX, dzc=qp.y-(335.+40.*sin(Tm*.04));\n      float body=exp(-dxc*dxc/(2.*sx*sx))*exp(-dzc*dzc/(2.*sz*sz));\n      float rays2=.15+1.1*pow(n1(qp.x*.26+Tm*.28),1.6);\n      rays2=mix(1.,rays2,exp(-s*.0025));\n      float hp=sst(86.,108.,h)*(1.-.60*sst(210.,330.,h));\n      vec3 pc=mix(vec3(1.,.90,.80),vec3(.96,.34,.80),sst(92.,150.,h));\n      float base2=exp(-(h-92.)/16.);                         // bright, near-white foot of the pillar\n      float fadeP=exp(-s*.0011)*sst(.015,.14,rd.y);\n      acc+=(pc*(1.+1.1*base2))*body*rays2*hp*uCore*2.8*fadeP*(dh/ry)*.0072;\n    }\n    if(prof<.02) continue;\n    vec2 q=rd.xz*s;                       // km east, km north\n    float dens=0.;\n    for(int k=0;k<3;k++){\n      float fk=float(k);\n      float zc=250.+fk*150.\n        +85.*sin(q.x*.0058+fk*2.1+Tm*.07)\n        +50.*sin(q.x*.0125-fk*1.3-Tm*.10+(h-100.)*.006)\n        +120.*(n1(q.x*.0040+fk*9.+Tm*.035)-.5)\n        +(h-120.)*(.5*sin(fk*1.7+Tm*.05)+.12)            // lean: top leans away from the base\n        +40.*uAct*sin(q.x*.028+h*.022+Tm*.17+fk);       // twist with height\n      zc+=uHold*75.*sin(q.x*.011-T*1.0+fk*1.7)*(.4+.6*sst(88.,260.,h));\n      float dzg=zc-uMag.y;                                              // curtains slide away from where you look\n      zc+=uLook*(1.-.5*uCalm)*110.*exp(-pow((q.x-uMag.x)/170.,2.))*exp(-dzg*dzg/39200.)*dzg/(abs(dzg)+25.);\n      float dd=q.y-zc;\n      float w=9.+(h-100.)*.03+6.*n1(q.x*.02+fk*4.+Tm*.05);\n      float sheet=exp(-dd*dd/(2.*w*w))+.28*exp(-abs(dd)/(w*5.));\n      float rays=.35+pow(n1(q.x*.14+fk*17.+Tm*.25),1.6);\n      rays=mix(1.,rays,exp(-s*.0030));\n      float pat=sst(.22,.62,n1(q.x*.0046+fk*5.+Tm*.04));\n      dens+=sheet*rays*(.25+.95*pat)*(1.-.2*fk);\n    }\n    float densA=0.;\n    if(uPal==0){\n      float za=330.+q.x*.62+55.*sin(q.x*.004+Tm*.04)+(h-120.)*.25*sin(Tm*.03);\n      float da=q.y-za, wa=50.+(h-100.)*.05;\n      densA=0.6*(exp(-da*da/(2.*wa*wa))+.25*exp(-abs(da)/(wa*5.)))*(.55+.45*n1(q.x*.011+Tm*.03))*(.7+.3*n1(q.x*.12+Tm*.2));\n    }\n    dens*=1.+uListen*uPulse*(1.3*n1(q.x*.007+h*.004+Tm*.02)-.35);   // pulsating patches\n    float fade=exp(-s*.0011)*sst(.015,.14,rd.y);\n    acc+=emitCol(h)*dens*prof*fade*(dh/ry)*.0072;\n    acc+=vec3(.70,.82,1.0)*densA*prof*fade*(dh/ry)*.0072;\n  }\n  return acc*(.16+1.2*uCore+.3*uHold)*.8*mix(1.,.55+.9*uPulse,uListen);\n}\n\nfloat stars(vec3 rd){\n  float lat=asin(clamp(rd.y,-1.,1.)), lon=atan(rd.z,rd.x), s=0.;\n  for(int k=0;k<2;k++){\n    float rows=k==0?260.:110.;\n    float fl=lat/(PI*.5)*rows, ri=floor(fl);\n    float cols=max(6.,floor(rows*4.*cos((ri+.5)/rows*PI*.5)));\n    float fc=(lon/(2.*PI)+.5)*cols, ci=floor(fc);\n    vec2 id=vec2(ri,ci)+float(k)*31.;\n    float r=h21(id);\n    if(r<(k==0?.17:.05)){\n      vec2 f=vec2(fract(fl),fract(fc))-vec2(.2+.6*h21(id+7.),.2+.6*h21(id+13.));\n      float tw=.7+.3*sin(T*1.6+r*90.);\n      s+=smoothstep(k==0?.27:.32,0.,length(f))*tw*(k==0?.8:1.2)*(.6+.8*h21(id+3.));\n    }\n  }\n  return s;\n}\n\nvec3 skyAt(vec3 rd, float dither){\n  float ty=clamp(rd.y,0.,1.);\n  vec3 base=mix(SHZ[uPal],SZ[uPal],pow(ty,.55))*mix(1.,.10,uEye)*.42;\n  vec3 au=aurora(rd,dither);\n  // averted vision: dim where you look, a soft ring of light at the edge of your gaze once you are still\n  float cg=clamp(dot(rd,uGaze),-1.,1.), a2=2.*(1.-cg), ga=sqrt(a2);\n  float hole=exp(-a2/.125), ring=exp(-.5*pow((ga-.45)/.16,2.));\n  au=1.-exp(-au*1.15);\n  au*=max(0.,1.-uLook*hole*(.9-.1*uCalm))+uLook*uCalm*ring*.7;\n  au=mix(au,vec3(dot(au,vec3(.33)))*vec3(.70,1.,.85)*.75,uEye*.85);\n  float st=stars(rd)*(1.-.7*uLook*hole);\n  vec3 c=1.-(1.-base)*(1.-au);\n  if(uPal==0){\n    float az=atan(rd.x,rd.z);\n    float lowE=1.-sst(0.,.30,rd.y);\n    float g1=exp(-pow((az-.12)/.30,2.))*lowE*lowE;\n    float g2=exp(-pow((az-1.0)/.34,2.))*(1.-sst(0.,.14,rd.y));\n    float g3=exp(-pow((az+.95)/.45,2.))*lowE*lowE*.35;\n    vec3 glw=(vec3(.99,1.,.96)*g1*1.25+vec3(.93,.97,.82)*g2*.8+vec3(.78,.84,.98)*g3)*(.55+.45*uAct)*mix(1.,.15,uEye)*.5;\n    c=1.-(1.-c)*(1.-glw);\n  }\n  float la=dot(au,vec3(.33));\n  c+=vec3(.92,.94,1.)*st*(1.-clamp(la*1.4,0.,.9))*mix(.9,.4,uEye)*(.35+.65*sst(0.,.2,rd.y));\n  return c;\n}\n\nvec3 seaNormal(vec2 p,float dist){\n  float t=T*.5;\n  vec2 q=p*.35+vec2(t*.2,0.);\n  float e=.05;\n  float c0=fbm(q)+.4*fbm(p*1.2-vec2(0.,t*.35));\n  float cx=fbm(q+vec2(e,0.))+.4*fbm((p+vec2(e,0.))*1.2-vec2(0.,t*.35));\n  float cz=fbm(q+vec2(0.,e))+.4*fbm((p+vec2(0.,e))*1.2-vec2(0.,t*.35));\n  float k=(.9*exp(-dist*.025)+.05)/e*.25;\n  return normalize(vec3(-(cx-c0)*k,1.,-(cz-c0)*k));\n}\n\nvoid main(){\n  vec2 p=(2.*gl_FragCoord.xy-R)/R.y;\n  vec3 rc=normalize(vec3(p*uTan,1.));\n  float cp=cos(uPitch), sp=sin(uPitch), cy=cos(uYaw), sy=sin(uYaw);\n  vec3 r1=vec3(rc.x, rc.y*cp+rc.z*sp, rc.z*cp-rc.y*sp);\n  vec3 rd=vec3(r1.x*cy+r1.z*sy, r1.y, r1.z*cy-r1.x*sy);\n  float dither=h21(gl_FragCoord.xy+fract(T)*13.);\n  float expo=mix(1.,.30,uEye);\n  vec3 hz=SHZ[uPal]*mix(1.,.10,uEye);\n  vec3 col;\n\n  if(rd.y>=0.||uGround==2){\n    col=skyAt(vec3(rd.x,abs(rd.y),rd.z),dither);\n  } else if(uGround==0){\n    float t=1.7/(-rd.y); vec2 g=rd.xz*t;\n    float dfar=exp(-t*.03);\n    float bump=.5+(fbm(g*.55)*.7+n2(g*3.1)*.3*dfar-.5)*(.35+.65*dfar);\n    vec3 shade=mix(vec3(.34,.33,.41),vec3(.55,.53,.62),sst(.25,.75,bump));\n    float rx=g.x-(1.5+.0009*g.y*g.y);\n    float road=smoothstep(2.8,2.2,abs(rx));\n    float track=exp(-pow((abs(rx)-1.)/.28,2.));\n    shade=mix(shade,shade*.84*(1.-.22*track),road);\n    shade*=1.-.18*exp(-pow((abs(rx)-2.9)/.5,2.));\n    vec2 sc=floor(g*38.);\n    float spk=step(.992,h21(sc))*(.5+.5*sin(T*3.+h21(sc+3.)*30.));\n    vec3 amb=mix(SHZ[uPal],PL[uPal*3+1],.25);\n    float lum=dot(amb,vec3(.33));\n    shade*=mix(vec3(1.),amb/max(max(amb.r,amb.g),amb.b),.55)*clamp(lum/.60,.22,1.25)*(.8+.35*uAct);\n    shade+=spk*vec3(.9,.95,1.)*exp(-t*.04)*.5;\n    col=mix(shade*expo,hz,1.-exp(-t*.010));\n  } else {\n    float t=2./(-rd.y); vec2 g=rd.xz*t;\n    vec3 n=seaNormal(g,t);\n    vec3 r=reflect(rd,n); r.y=abs(r.y)+.015;\n    vec3 rf=skyAt(normalize(r),dither);\n    float cosT=clamp(dot(-rd,n),0.,1.);\n    float F=.03+.97*pow(1.-cosT,5.);\n    vec3 body=vec3(.03,.05,.09)*(.4+dot(SHZ[uPal],vec3(1.)))*mix(1.,.3,uEye);\n    col=mix(body,rf,clamp(F*1.05,0.,1.));\n    col=mix(col,hz,1.-exp(-t*.006));\n  }\n  vec2 vq=gl_FragCoord.xy/R-.5;\n  col*=1.-.75*dot(vq,vq);\n  col=mix(col,col*col*(3.-2.*col),.35);\n  float gn=h21(gl_FragCoord.xy+fract(T*7.)*91.)-.5;\n  col+=gn*uGrain*(.35+.65*(1.-dot(clamp(col,0.,1.),vec3(.33))));\n  o=vec4(clamp(col,0.,1.),1.);\n}\n";
+  var FS = "#version 300 es\nprecision highp float;\nout vec4 o;\nuniform vec2 R, uMag;\nuniform float T, uTm, uYaw, uPitch, uTan, uPeak, uAct, uEye, uListen, uPulse;\nuniform int uPal, uGround;\nuniform float uCore, uCoreX, uGrain, uHold, uGrip, uSway, uSub;\n\nconst float PI = 3.14159265;\n// per palette: low / mid / high altitude colours\nconst vec3 PL[12] = vec3[12](\n  vec3(1.0,1.0,.88), vec3(.99,.60,.86), vec3(.62,.78,1.0),   // photo (from reference image): yellow-white, pink, cyan-white\n  vec3(.95,.42,.80), vec3(.30,1.0,.48), vec3(.95,.22,.28),   // physical: N2 pink, O green, O red\n  vec3(.45,.72,1.0), vec3(.45,.95,.95), vec3(.66,.46,.95),   // ice\n  vec3(1.0,.55,.35), vec3(.98,.25,.38), vec3(.72,.22,.62));  // ember\nconst vec3 SZ[4] = vec3[4](vec3(.41,.37,.50), vec3(.03,.05,.13), vec3(.04,.07,.19), vec3(.09,.04,.12));\nconst vec3 SHZ[4] = vec3[4](vec3(.455,.435,.57), vec3(.10,.12,.24), vec3(.13,.19,.35), vec3(.23,.10,.20));\n\nfloat h11(float n){ return fract(sin(n*12.9898)*43758.5453); }\nfloat h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }\nfloat n1(float x){ float i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(h11(i),h11(i+1.),f); }\nfloat n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);\n  return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }\nfloat fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*n2(p); p=p*2.03+vec2(5.2,1.3); a*=.5; } return s; }\nfloat sst(float a,float b,float x){ float t=clamp((x-a)/(b-a),0.,1.); return t*t*(3.-2.*t); }\n\nvec3 emitCol(float h){\n  float wl=1.-sst(95.,115.,h), wm=sst(90.,105.,h)*(1.-sst(170.,250.,h)), wh=sst(150.,240.,h);\n  float s=max(wl+wm+wh,1e-3);\n  return (wl*PL[uPal*3]+wm*PL[uPal*3+1]+wh*PL[uPal*3+2])/s;\n}\n\n// Volumetric curtains: march through horizontal slabs between 88 and 330 km altitude.\n// Each curtain is a thin sheet whose centre line wanders, leans and twists with height.\nvec3 aurora(vec3 rd, float dither){\n  if(rd.y<.015) return vec3(0.);\n  const int N=24;\n  float h0=88., h1=330., dh=(h1-h0)/float(N);\n  float Tm=uTm, ry=max(rd.y,.05);\n  float sgL=max(8.,uPeak*.11), sgH=max(28.,uPeak*.40);\n  vec3 acc=vec3(0.);\n  for(int i=0;i<N;i++){\n    float h=h0+(float(i)+dither)*dh;\n    float s=h/rd.y;\n    if(s>1500.) break;\n    float d=h-uPeak;\n    float sg=d<0.?sgL:sgH;\n    float prof=exp(-d*d/(2.*sg*sg))+.30*exp(-pow((h-uPeak-85.)/75.,2.));\n\n    {\n      vec2 qp=rd.xz*s;\n      float sx=34.+.16*(h-90.), sz=40.;\n      float dxc=qp.x-uCoreX, dzc=qp.y-(335.+40.*sin(Tm*.04));\n      float body=exp(-dxc*dxc/(2.*sx*sx))*exp(-dzc*dzc/(2.*sz*sz));\n      float rays2=.15+1.1*pow(n1(qp.x*.26+Tm*.28),1.6);\n      rays2=mix(1.,rays2,exp(-s*.0025));\n      float hp=sst(86.,108.,h)*(1.-.60*sst(210.,330.,h));\n      vec3 pc=mix(vec3(1.,.90,.80),vec3(.96,.34,.80),sst(92.,150.,h));\n      float base2=exp(-(h-92.)/16.);                         // bright, near-white foot of the pillar\n      float fadeP=exp(-s*.0011)*sst(.015,.14,rd.y);\n      acc+=(pc*(1.+1.1*base2))*body*rays2*hp*uCore*2.8*fadeP*(dh/ry)*.0072;\n    }\n    if(prof<.02) continue;\n    vec2 q=rd.xz*s;                       // km east, km north\n    float dens=0.;\n    for(int k=0;k<3;k++){\n      float fk=float(k);\n      float zc=250.+fk*150.\n        +85.*sin(q.x*.0058+fk*2.1+Tm*.07)\n        +50.*sin(q.x*.0125-fk*1.3-Tm*.10+(h-100.)*.006)\n        +120.*(n1(q.x*.0040+fk*9.+Tm*.035)-.5)\n        +(h-120.)*(.5*sin(fk*1.7+Tm*.05)+.12)            // lean: top leans away from the base\n        +40.*uAct*sin(q.x*.028+h*.022+Tm*.17+fk);       // twist with height\n      zc-=uHold*70.*(1.-.3*fk);                                         // growth phase: the arc drifts towards you and goes quiet\n      zc+=uSub*((fk-1.)*95.+70.*sin(q.x*.017-Tm*.55+fk*2.1+h*.010));   // substorm: the curtains break up, fold and spread\n      float hx=q.x-uMag.x, hf=exp(-hx*hx/25600.);                        // your hand holds the curtains near it\n      zc=mix(zc,uMag.y+fk*38.,uGrip*hf*(.85-.25*fk));\n      zc+=uSway*55.*sin(hx*.018-Tm*2.2+h*.012+fk)*exp(-hx*hx/67600.);   // moving your hand sends a ripple along them\n      float dd=q.y-zc;\n      float w=(9.+(h-100.)*.03+6.*n1(q.x*.02+fk*4.+Tm*.05))*(1.-.35*uHold);\n      float sheet=exp(-dd*dd/(2.*w*w))+.28*exp(-abs(dd)/(w*5.));\n      float rays=.35+pow(n1(q.x*.14+fk*17.+Tm*.25),1.6)*(1.+1.4*uSub);\n      rays=mix(1.,rays,exp(-s*.0030));\n      float pat=sst(.22,.62,n1(q.x*.0046+fk*5.+Tm*.04));\n      dens+=sheet*rays*(.25+.95*pat)*(1.-.2*fk)*(1.+.9*uGrip*hf);\n    }\n    float densA=0.;\n    if(uPal==0){\n      float za=330.+q.x*.62+55.*sin(q.x*.004+Tm*.04)+(h-120.)*.25*sin(Tm*.03);\n      float da=q.y-za, wa=50.+(h-100.)*.05;\n      densA=0.6*(exp(-da*da/(2.*wa*wa))+.25*exp(-abs(da)/(wa*5.)))*(.55+.45*n1(q.x*.011+Tm*.03))*(.7+.3*n1(q.x*.12+Tm*.2));\n    }\n    dens*=1.+uListen*uPulse*(1.3*n1(q.x*.007+h*.004+Tm*.02)-.35);   // pulsating patches\n    float fade=exp(-s*.0011)*sst(.015,.14,rd.y);\n    acc+=emitCol(h)*dens*prof*fade*(dh/ry)*.0072;\n    acc+=vec3(.70,.82,1.0)*densA*prof*fade*(dh/ry)*.0072;\n  }\n  return acc*(.16+1.2*uCore+.15*uGrip)*(1.+.9*uSub)*.8*mix(1.,.55+.9*uPulse,uListen);\n}\n\nfloat stars(vec3 rd){\n  float lat=asin(clamp(rd.y,-1.,1.)), lon=atan(rd.z,rd.x), s=0.;\n  for(int k=0;k<2;k++){\n    float rows=k==0?260.:110.;\n    float fl=lat/(PI*.5)*rows, ri=floor(fl);\n    float cols=max(6.,floor(rows*4.*cos((ri+.5)/rows*PI*.5)));\n    float fc=(lon/(2.*PI)+.5)*cols, ci=floor(fc);\n    vec2 id=vec2(ri,ci)+float(k)*31.;\n    float r=h21(id);\n    if(r<(k==0?.17:.05)){\n      vec2 f=vec2(fract(fl),fract(fc))-vec2(.2+.6*h21(id+7.),.2+.6*h21(id+13.));\n      float tw=.7+.3*sin(T*1.6+r*90.);\n      s+=smoothstep(k==0?.27:.32,0.,length(f))*tw*(k==0?.8:1.2)*(.6+.8*h21(id+3.));\n    }\n  }\n  return s;\n}\n\nvec3 skyAt(vec3 rd, float dither){\n  float ty=clamp(rd.y,0.,1.);\n  vec3 base=mix(SHZ[uPal],SZ[uPal],pow(ty,.55))*mix(1.,.10,uEye)*.42;\n  vec3 au=aurora(rd,dither);\n  au=1.-exp(-au*1.15);\n  au=mix(au,vec3(dot(au,vec3(.33)))*vec3(.70,1.,.85)*.75,uEye*.85);\n  float st=stars(rd);\n  vec3 c=1.-(1.-base)*(1.-au);\n  if(uPal==0){\n    float az=atan(rd.x,rd.z);\n    float lowE=1.-sst(0.,.30,rd.y);\n    float g1=exp(-pow((az-.12)/.30,2.))*lowE*lowE;\n    float g2=exp(-pow((az-1.0)/.34,2.))*(1.-sst(0.,.14,rd.y));\n    float g3=exp(-pow((az+.95)/.45,2.))*lowE*lowE*.35;\n    vec3 glw=(vec3(.99,1.,.96)*g1*1.25+vec3(.93,.97,.82)*g2*.8+vec3(.78,.84,.98)*g3)*(.55+.45*uAct)*mix(1.,.15,uEye)*.5;\n    c=1.-(1.-c)*(1.-glw);\n  }\n  float la=dot(au,vec3(.33));\n  c+=vec3(.92,.94,1.)*st*(1.-clamp(la*1.4,0.,.9))*mix(.9,.4,uEye)*(.35+.65*sst(0.,.2,rd.y));\n  return c;\n}\n\nvec3 seaNormal(vec2 p,float dist){\n  float t=T*.5;\n  vec2 q=p*.35+vec2(t*.2,0.);\n  float e=.05;\n  float c0=fbm(q)+.4*fbm(p*1.2-vec2(0.,t*.35));\n  float cx=fbm(q+vec2(e,0.))+.4*fbm((p+vec2(e,0.))*1.2-vec2(0.,t*.35));\n  float cz=fbm(q+vec2(0.,e))+.4*fbm((p+vec2(0.,e))*1.2-vec2(0.,t*.35));\n  float k=(.9*exp(-dist*.025)+.05)/e*.25;\n  return normalize(vec3(-(cx-c0)*k,1.,-(cz-c0)*k));\n}\n\nvoid main(){\n  vec2 p=(2.*gl_FragCoord.xy-R)/R.y;\n  vec3 rc=normalize(vec3(p*uTan,1.));\n  float cp=cos(uPitch), sp=sin(uPitch), cy=cos(uYaw), sy=sin(uYaw);\n  vec3 r1=vec3(rc.x, rc.y*cp+rc.z*sp, rc.z*cp-rc.y*sp);\n  vec3 rd=vec3(r1.x*cy+r1.z*sy, r1.y, r1.z*cy-r1.x*sy);\n  float dither=h21(gl_FragCoord.xy+fract(T)*13.);\n  float expo=mix(1.,.30,uEye);\n  vec3 hz=SHZ[uPal]*mix(1.,.10,uEye);\n  vec3 col;\n\n  if(rd.y>=0.||uGround==2){\n    col=skyAt(vec3(rd.x,abs(rd.y),rd.z),dither);\n  } else if(uGround==0){\n    float t=1.7/(-rd.y); vec2 g=rd.xz*t;\n    float dfar=exp(-t*.03);\n    float bump=.5+(fbm(g*.55)*.7+n2(g*3.1)*.3*dfar-.5)*(.35+.65*dfar);\n    vec3 shade=mix(vec3(.34,.33,.41),vec3(.55,.53,.62),sst(.25,.75,bump));\n    float rx=g.x-(1.5+.0009*g.y*g.y);\n    float road=smoothstep(2.8,2.2,abs(rx));\n    float track=exp(-pow((abs(rx)-1.)/.28,2.));\n    shade=mix(shade,shade*.84*(1.-.22*track),road);\n    shade*=1.-.18*exp(-pow((abs(rx)-2.9)/.5,2.));\n    vec2 sc=floor(g*38.);\n    float spk=step(.992,h21(sc))*(.5+.5*sin(T*3.+h21(sc+3.)*30.));\n    vec3 amb=mix(SHZ[uPal],PL[uPal*3+1],.25);\n    float lum=dot(amb,vec3(.33));\n    shade*=mix(vec3(1.),amb/max(max(amb.r,amb.g),amb.b),.55)*clamp(lum/.60,.22,1.25)*(.8+.35*uAct);\n    shade+=spk*vec3(.9,.95,1.)*exp(-t*.04)*.5;\n    col=mix(shade*expo,hz,1.-exp(-t*.010));\n  } else {\n    float t=2./(-rd.y); vec2 g=rd.xz*t;\n    vec3 n=seaNormal(g,t);\n    vec3 r=reflect(rd,n); r.y=abs(r.y)+.015;\n    vec3 rf=skyAt(normalize(r),dither);\n    float cosT=clamp(dot(-rd,n),0.,1.);\n    float F=.03+.97*pow(1.-cosT,5.);\n    vec3 body=vec3(.03,.05,.09)*(.4+dot(SHZ[uPal],vec3(1.)))*mix(1.,.3,uEye);\n    col=mix(body,rf,clamp(F*1.05,0.,1.));\n    col=mix(col,hz,1.-exp(-t*.006));\n  }\n  vec2 vq=gl_FragCoord.xy/R-.5;\n  col*=1.-.75*dot(vq,vq);\n  col=mix(col,col*col*(3.-2.*col),.35);\n  float gn=h21(gl_FragCoord.xy+fract(T*7.)*91.)-.5;\n  col+=gn*uGrain*(.35+.65*(1.-dot(clamp(col,0.,1.),vec3(.33))));\n  o=vec4(clamp(col,0.,1.),1.);\n}\n";
   var VS = '#version 300 es\nin vec2 a; void main(){ gl_Position = vec4(a,0.,1.); }';
 
   var cv = $('art'), ov = $('over'), ox = ov.getContext('2d');
@@ -84,29 +84,34 @@
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   var loc = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   var U = {};
-  ['R', 'uMag', 'T', 'uYaw', 'uPitch', 'uTan', 'uPeak', 'uAct', 'uEye', 'uLook', 'uCalm', 'uListen', 'uPulse', 'uGaze', 'uPal', 'uGround', 'uCore', 'uCoreX', 'uGrain', 'uHold']
+  ['R', 'uMag', 'T', 'uTm', 'uYaw', 'uPitch', 'uTan', 'uPeak', 'uAct', 'uEye', 'uListen', 'uPulse', 'uPal', 'uGround', 'uCore', 'uCoreX', 'uGrain', 'uHold', 'uGrip', 'uSway', 'uSub']
     .forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
 
   /* ---- scene state ---- */
   var CAM = { yaw: 0, pitch: .34, fov: 1.3 };
-  var PEAK = 130;                       // km, typical 3 keV electrons
-  // look: is your gaze (the pointer) on the sky. calm: have you been still for a while. chase: have you been chasing.
-  var S = { time: test ? 6 : 0, life: .75, kick: 0, spd: 0, still: 0, look: 0, calm: 0, chase: 0, listen: 0,
-            eyeHold: false, mag: [0, 300], gaze: [0, .3, .95], hover: null, keyT: 0, coreX: 0, hold: 0, holding: false,
+  var PEAK = 130;                       // km, typical 3 keV electrons; a substorm brings harder electrons and a lower, pinker edge
+  // The idea: your hand holds a magnetic field line. Aurora curtains are strung along field lines, so where your hand is,
+  // the curtains gather and follow. Close your hand and the energy is stored (growth phase); open it and a substorm breaks out.
+  // hand: screen point of your hand or pointer. grip: how firmly the curtains are held. hold: fist closed (growth phase).
+  // sub: substorm envelope. chase: waving wildly, which tears the light apart.
+  var S = { time: test ? 6 : 0, tm: test ? 7 : 0, life: .6, kick: 0, spd: 0, chase: 0, listen: 0,
+            hand: null, mag: [0, 300], magT: null, magV: 0, grip: 0, sway: 0, keyT: 0, coreX: 0,
+            hold: 0, ptrHold: false, fist: false, wasHolding: false, holdT: 0, subA: 0, sub: 0,
             scale: .6, ft: 16, idle: 0, seenBright: false, W: 1, H: 1 };
   var dbg = null;
   if (/[?&]debug\b/.test(location.search)) { dbg = document.createElement('pre'); dbg.style.cssText = 'position:absolute;left:24px;bottom:34px;margin:0;font:12px/1.4 monospace;color:#f3b6e6;z-index:9;pointer-events:none'; document.body.appendChild(dbg); }
-  // screenshot overrides, only with ?test: &hold=0.9  &gaze=0.5,0.3 (screen fractions)  &calm=1  &life=0.3
+  // screenshot overrides, only with ?test: &hand=0.5,0.3 (screen fractions)  &hold=0.9  &sub=0.8  &life=0.3
   function tparam(n) { var m = new RegExp('[?&]' + n + '=([\\d.,]+)').exec(location.search); return test && m ? m[1] : null; }
-  var TH = tparam('hold'), TG = tparam('gaze'), TC = tparam('calm');
+  var TH = tparam('hold'), TP = tparam('hand'), TS = tparam('sub');
   if (TH !== null) TH = +TH;
+  if (TS !== null) TS = +TS;
 
   function pointerRay(px, py) {
     var W = S.W, H = S.H, tanH = Math.tan(CAM.fov / 2), x = (2 * px - W) / H * tanH, y = (H - 2 * py) / H * tanH, n = Math.hypot(x, y, 1);
     var rc = [x / n, y / n, 1 / n], cp = Math.cos(CAM.pitch), sp = Math.sin(CAM.pitch);
     return [rc[0], rc[1] * cp + rc[2] * sp, rc[2] * cp - rc[1] * sp];     // yaw is fixed at 0
   }
-  function planePoint(px, py) {
+  function planePoint(px, py) {                 // where a screen point meets the 150 km layer: [km east, km north]
     var rd = pointerRay(px, py); if (rd[1] < .06) return null;
     var s = 150 / rd[1]; return [rd[0] * s, rd[2] * s];
   }
@@ -117,40 +122,36 @@
     if (cz < .05) return null;
     return [(rx / cz / tanH * S.H + S.W) / 2, (S.H - cy / cz / tanH * S.H) / 2];
   }
-  // same averted-vision mask as the shader, for the 2D halo
-  function visible(x, y, z) {
-    var n = Math.hypot(x, y, z), g = S.gaze, c = Math.max(-1, Math.min(1, (x * g[0] + y * g[1] + z * g[2]) / n));
-    var a2 = 2 * (1 - c), ga = Math.sqrt(a2), hole = Math.exp(-a2 / .125), ring = Math.exp(-.5 * Math.pow((ga - .45) / .16, 2));
-    return Math.max(0, 1 - S.look * hole * (.9 - .1 * S.calm)) + S.look * S.calm * ring * .7;
-  }
 
-  /* ---- input: the pointer is your gaze ---- */
+  /* ---- input: the pointer is your hand. Press to close it, release to open it. ---- */
   function local(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
   var lastP = null;
-  var cam = null;                               // camera gaze, see below; while it is on, the pointer no longer moves the gaze
+  var cam = null;                               // camera hand, see below; while it is on, the pointer no longer moves the hand
   function camOn() { return !!(cam && cam.on); }
-  cv.addEventListener('pointermove', function (e) {
-    if (camOn()) return;
-    var p = local(e);
+  function moveHand(p) {
     if (lastP) S.kick += Math.hypot(p[0] - lastP[0], p[1] - lastP[1]) / S.H;
-    lastP = p; S.hover = p; S.keyT = 0;
+    lastP = p; S.hand = p;
+  }
+  function letGo() { S.hand = null; lastP = null; }
+  cv.addEventListener('pointermove', function (e) { if (camOn()) return; moveHand(local(e)); S.keyT = 0; });
+  cv.addEventListener('pointerdown', function (e) {
+    S.ptrHold = true; if (camOn()) return; lastP = null; moveHand(local(e)); S.keyT = 0;
+    if (cv.setPointerCapture) try { cv.setPointerCapture(e.pointerId); } catch (er) {}
   });
-  cv.addEventListener('pointerdown', function (e) { S.holding = true; if (camOn()) return; var p = local(e); lastP = p; S.hover = p; S.keyT = 0; });
   cv.addEventListener('pointerup', function (e) {
-    S.holding = false;
-    if (e.pointerType !== 'mouse' && !camOn()) { S.hover = null; lastP = null; }   // lifting a finger is looking away
+    S.ptrHold = false;
+    if (e.pointerType !== 'mouse' && !camOn()) letGo();      // lifting a finger lets go of the light
   });
-  cv.addEventListener('pointerleave', function () { S.holding = false; if (!camOn()) { S.hover = null; lastP = null; } });
-  cv.addEventListener('pointercancel', function () { S.holding = false; if (!camOn()) { S.hover = null; lastP = null; } });
+  cv.addEventListener('pointerleave', function () { if (!S.ptrHold && !camOn()) letGo(); });
+  cv.addEventListener('pointercancel', function () { S.ptrHold = false; S.holdT = 0; if (!camOn()) letGo(); });
   cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });   // long press on touch screens
   cv.addEventListener('keydown', function (e) {
-    if (e.key === ' ' || e.key === 'Enter') { S.holding = true; e.preventDefault(); }
-    else if ((e.key === 'c' || e.key === 'C') && camOn()) { camCalibrate(); }
+    if (e.key === ' ' || e.key === 'Enter') { if (!e.repeat) S.ptrHold = true; e.preventDefault(); }
     else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !camOn()) {
-      S.hover = [S.W * (e.key === 'ArrowLeft' ? .25 : .75), S.H * .35]; lastP = null; S.kick += .1; S.keyT = 4; e.preventDefault();
+      S.hand = [S.W * (e.key === 'ArrowLeft' ? .25 : .75), S.H * .35]; lastP = null; S.keyT = 6; e.preventDefault();
     }
   });
-  cv.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') S.holding = false; });
+  cv.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') S.ptrHold = false; });
 
   /* ---- listen: Earth's chorus, a plasma-wave recording from the Van Allen Probes (CC BY 3.0) ---- */
   function toast(t) { var el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove('on'); }, 7000); }
@@ -229,35 +230,34 @@
     envH += (lv[1] - envH) * Math.min(dt * (lv[1] > envH ? 1.2 : .5), 1);
   }
 
-  /* ---- camera: your face is your gaze. Frames are analysed in this browser only; nothing is recorded or sent. ---- */
-  // Face tracking is MediaPipe Face Landmarker (Apache 2.0), loaded from a CDN when you press the button.
+  /* ---- camera: your hand holds the light. Frames are analysed in this browser only; nothing is recorded or sent. ---- */
+  // Hand tracking is MediaPipe Hand Landmarker (Apache 2.0), loaded from a CDN when you press the button.
   var MP_HOSTS = ['https://cdn.jsdelivr.net/npm', 'https://fastly.jsdelivr.net/npm', 'https://unpkg.com'];
   var MP_PKG = '@mediapipe/tasks-vision@1.3.0';
-  var MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
-  // Tuning. yaw/pitch are nose offsets relative to the calibrated straight-ahead pose:
-  // GAIN maps them to the screen, AWAY is how far you turn before it counts as looking away, CLOSED is the blink score for closed eyes.
-  var CAMT = { gainX: 2.4, gainY: 2.2, awayX: .30, awayY: .28, closed: .5, closedFor: .5, lostFor: .6, every: 66 };
-  var faceLM = null, faceLMLoading = null;
-  function loadFaceLM() {
-    if (faceLM) return Promise.resolve(faceLM);
-    if (faceLMLoading) return faceLMLoading;
+  var MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+  // Tuning. GAIN: how far the hand point travels on screen for a given move in the camera picture (1 = the picture fills the screen).
+  // FIST / OPEN: finger reach (fingertips to wrist, divided by wrist to the middle knuckle). About 2 for an open hand, about 1 for a fist.
+  var CAMT = { gain: 1.5, fist: 1.3, open: 1.55, lostFor: .5, every: 50 };
+  var handLM = null, handLMLoading = null;
+  function loadHandLM() {
+    if (handLM) return Promise.resolve(handLM);
+    if (handLMLoading) return handLMLoading;
     var i = 0;
     function tryHost() {
       var base = MP_HOSTS[i] + '/' + MP_PKG;
       return import(base + '/vision_bundle.mjs').then(function (m) {
         return m.FilesetResolver.forVisionTasks(base + '/wasm').then(function (fs) {
-          var opts = function (dlg) { return { baseOptions: { modelAssetPath: MP_MODEL, delegate: dlg }, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true }; };
-          return m.FaceLandmarker.createFromOptions(fs, opts('GPU')).catch(function () { return m.FaceLandmarker.createFromOptions(fs, opts('CPU')); });
+          var opts = function (dlg) { return { baseOptions: { modelAssetPath: MP_MODEL, delegate: dlg }, runningMode: 'VIDEO', numHands: 1 }; };
+          return m.HandLandmarker.createFromOptions(fs, opts('GPU')).catch(function () { return m.HandLandmarker.createFromOptions(fs, opts('CPU')); });
         });
       }).catch(function (e) { if (++i < MP_HOSTS.length) return tryHost(); throw e; });
     }
-    faceLMLoading = tryHost().then(function (lm) { faceLM = lm; return lm; }, function (e) { faceLMLoading = null; throw e; });
-    return faceLMLoading;
+    handLMLoading = tryHost().then(function (lm) { handLM = lm; return lm; }, function (e) { handLMLoading = null; throw e; });
+    return handLMLoading;
   }
-  function camCalibrate() { if (cam) { cam.cal = []; cam.base = null; toast('请正对屏幕，校准一下 · Face the screen for a moment'); } }
   function camStop(msg) {
     if (cam) { if (cam.stream) cam.stream.getTracks().forEach(function (t) { t.stop(); }); if (cam.video.parentNode) cam.video.remove(); }
-    cam = null; S.hover = null; S.eyeHold = false; lastP = null;
+    cam = null; S.fist = false; S.holdT = 0; letGo();
     $('camBtn').setAttribute('aria-pressed', 'false');
     if (msg) toast(msg);
   }
@@ -266,75 +266,58 @@
     var video = document.createElement('video');
     video.muted = true; video.playsInline = true; video.setAttribute('playsinline', '');
     video.style.cssText = dbg ? 'position:absolute;right:16px;bottom:16px;width:160px;transform:scaleX(-1);opacity:.7;z-index:9;pointer-events:none' : 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none';
-    var me = cam = { on: false, video: video, stream: null, cal: [], base: null, last: 0, seen: 0, lost: 9, closedT: 0,
-                     face: false, yaw: 0, pitch: 0, eyes: 0, gx: S.W / 2, gy: S.H * .35, away: true };
+    var me = cam = { on: false, video: video, stream: null, last: 0, lost: 9, hand: false, reach: 0, gx: S.W / 2, gy: S.H * .35, said: false };
     $('camBtn').setAttribute('aria-pressed', 'true');
     toast('画面只在你的电脑里分析，不录制、不上传。正在打开镜头 · The camera is analysed on this computer only, never recorded or sent. Opening');
     navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false }).then(function (stream) {
       if (cam !== me) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
       me.stream = stream; video.srcObject = stream; document.body.appendChild(video);
       var pl = video.play(); if (pl && pl.catch) pl.catch(function () {});
-      toast('正在载入人脸识别（第一次要几秒）· Loading face tracking, a few seconds the first time');
-      return loadFaceLM().then(function () {
+      toast('正在载入手势识别（第一次要几秒）· Loading hand tracking, a few seconds the first time');
+      return loadHandLM().then(function () {
         if (cam !== me) return;
-        me.on = true; S.hover = null; lastP = null;
-        camCalibrate();
+        me.on = true; letGo();
+        toast('把手举到镜头前，握住一道光 · Raise your hand to the camera and hold a curtain of light');
       });
     }).catch(function (e) {
       if (cam !== me) return;
       var denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
       camStop(denied ? '没有拿到摄像头权限 · Camera permission was denied'
              : e && e.name === 'NotFoundError' ? '没有找到摄像头 · No camera found'
-             : '人脸识别没能载入，需要联网 · Face tracking could not load (it needs the internet)');
+             : '手势识别没能载入，需要联网 · Hand tracking could not load (it needs the internet)');
     });
   }
   $('camBtn').addEventListener('click', function () { if (cam) camStop('镜头已关闭 · Camera off'); else camStart(); });
 
-  // Head pose from four landmarks: nose tip (1), outer eye corners (33, 263), forehead (10) and chin (152).
-  function headPose(L) {
-    var n = L[1], a = L[33], b = L[263], t = L[10], c = L[152];
-    var ex = (a.x + b.x) / 2, ed = Math.hypot(a.x - b.x, a.y - b.y) || 1e-3, fh = Math.abs(c.y - t.y) || 1e-3;
-    return [(n.x - ex) / ed, (n.y - (t.y + c.y) / 2) / fh];
-  }
-  function blendScore(res, name) {
-    var b = res.faceBlendshapes && res.faceBlendshapes[0]; if (!b) return 0;
-    for (var i = 0; i < b.categories.length; i++) if (b.categories[i].categoryName === name) return b.categories[i].score;
-    return 0;
+  // Landmarks: 0 wrist, 5/9/13/17 knuckles, 8/12/16/20 fingertips. ar is the video's width / height, so distances are not squashed.
+  function handPose(L, ar) {
+    function d(i, j) { return Math.hypot((L[i].x - L[j].x) * ar, L[i].y - L[j].y); }
+    var palm = d(0, 9) || 1e-3, reach = (d(8, 0) + d(12, 0) + d(16, 0) + d(20, 0)) / 4 / palm;
+    var cx = 0, cy = 0; [0, 5, 9, 13, 17].forEach(function (i) { cx += L[i].x; cy += L[i].y; });
+    return { x: cx / 5, y: cy / 5, reach: reach };
   }
   function camStep(dt) {
     if (!camOn()) return;
     var now = performance.now(), v = cam.video;
     if (v.readyState >= 2 && now - cam.last >= CAMT.every) {
       cam.last = now;
-      var res = null; try { res = faceLM.detectForVideo(v, now); } catch (e) {}
-      var L = res && res.faceLandmarks && res.faceLandmarks[0];
+      var res = null; try { res = handLM.detectForVideo(v, now); } catch (e) {}
+      var L = res && res.landmarks && res.landmarks[0];
       if (L) {
-        var pose = headPose(L);
-        cam.face = true; cam.lost = 0;
-        cam.eyes = Math.min(blendScore(res, 'eyeBlinkLeft'), blendScore(res, 'eyeBlinkRight'));
-        if (!cam.base) {                        // calibrate: average about one second of straight-ahead pose
-          cam.cal.push(pose);
-          if (cam.cal.length >= 15) {
-            var sy = 0, sp = 0; cam.cal.forEach(function (q) { sy += q[0]; sp += q[1]; });
-            cam.base = [sy / cam.cal.length, sp / cam.cal.length];
-            toast('好了。看向别处，或闭上眼睛 · Ready. Look away, or close your eyes');
-          }
-        } else {
-          // the camera sees you mirrored: turning to your left moves your nose to the image's right
-          cam.yaw = pose[0] - cam.base[0]; cam.pitch = pose[1] - cam.base[1];
-          var tx = S.W * (.5 - cam.yaw * CAMT.gainX), ty = S.H * (.35 + cam.pitch * CAMT.gainY);
-          var px = cam.gx, py = cam.gy;
-          cam.gx += (tx - cam.gx) * .45; cam.gy += (ty - cam.gy) * .45;       // per detection, about 0.2 s of smoothing
-          if (!cam.away) S.kick += Math.hypot(cam.gx - px, cam.gy - py) / S.H;
-          cam.away = Math.abs(cam.yaw) > CAMT.awayX || Math.abs(cam.pitch) > CAMT.awayY;
-        }
-      } else { cam.face = false; }
+        var hp = handPose(L, (v.videoWidth || 4) / (v.videoHeight || 3));
+        // the picture is mirrored for you: your hand moving right moves left in the camera image
+        var tx = S.W * (.5 - (hp.x - .5) * CAMT.gain), ty = S.H * (.36 + (hp.y - .5) * CAMT.gain);
+        tx = Math.max(0, Math.min(S.W, tx)); ty = Math.max(S.H * .06, Math.min(S.H * .64, ty));
+        if (!cam.hand || cam.lost > CAMT.lostFor) { cam.gx = tx; cam.gy = ty; lastP = null; }
+        cam.gx += (tx - cam.gx) * .5; cam.gy += (ty - cam.gy) * .5;          // per detection, about 0.1 s of smoothing
+        cam.hand = true; cam.lost = 0; cam.reach = hp.reach;
+        if (S.fist ? hp.reach > CAMT.open : hp.reach < CAMT.fist) S.fist = !S.fist;
+        if (!cam.said) { cam.said = true; toast('握拳，再张开 · Close your hand, then open it'); }
+      } else cam.hand = false;
     }
-    if (!cam.face) cam.lost += dt;
-    cam.closedT = cam.face && cam.eyes > CAMT.closed ? cam.closedT + dt : 0;
-    S.eyeHold = cam.closedT > CAMT.closedFor;                 // eyes closed for half a second: it comes closer
-    var looking = cam.base && cam.lost < CAMT.lostFor && !cam.away && !S.eyeHold;
-    S.hover = looking ? [Math.max(0, Math.min(S.W, cam.gx)), Math.max(0, Math.min(S.H, cam.gy))] : null;
+    if (!cam.hand) cam.lost += dt;
+    if (cam.lost < CAMT.lostFor) moveHand([cam.gx, cam.gy]);
+    else if (S.hand) { letGo(); S.fist = false; S.holdT = 0; }         // the hand left: let go quietly, no substorm
   }
 
   /* ---- fullscreen / save ---- */
@@ -377,18 +360,27 @@
     buildRidge(W, H, d);
     ox.setTransform(1, 0, 0, 1, 0, 0); ox.clearRect(0, 0, ov.width, ov.height);
     ox.drawImage(ridge, 0, 0);
-    // halation: a soft pink bloom around the core, strongest when the light is alive and you are not looking straight at it
+    ox.setTransform(d, 0, 0, d, 0, 0); ox.globalCompositeOperation = 'lighter';
+    // halation: a soft pink bloom around the core, stronger when the light is alive and during a substorm
     var p = project(S.coreX, 150, 335);
     if (p) {
-      var life = S.life * Math.min(1.3, visible(S.coreX, 150, 335)), r = H * (.38 + .22 * S.life);
-      ox.setTransform(d, 0, 0, d, 0, 0); ox.globalCompositeOperation = 'lighter';
+      var life = S.life * (1 + .3 * S.sub), r = H * (.38 + .22 * S.life + .12 * S.sub);
       var g = ox.createRadialGradient(p[0], p[1], 0, p[0], p[1], r);
       g.addColorStop(0, 'rgba(255,170,225,' + (.05 * life * life).toFixed(3) + ')');
       g.addColorStop(.35, 'rgba(210,120,210,' + (.03 * life).toFixed(3) + ')');
       g.addColorStop(1, 'rgba(120,80,200,0)');
       ox.fillStyle = g; ox.fillRect(0, 0, W, H);
-      ox.globalCompositeOperation = 'source-over';
     }
+    // your hand: a faint point of light, so you can see what is holding the curtain. It tightens while the hand is closed.
+    if (S.handDraw && S.grip > .01) {
+      var hx = S.handDraw[0], hy = S.handDraw[1], hr = 40 - 18 * S.hold, a = .5 * S.grip * (1 + .4 * S.hold);
+      var hg = ox.createRadialGradient(hx, hy, 0, hx, hy, hr);
+      hg.addColorStop(0, 'rgba(250,246,236,' + a.toFixed(3) + ')');
+      hg.addColorStop(.25, 'rgba(240,220,245,' + (a * .45).toFixed(3) + ')');
+      hg.addColorStop(1, 'rgba(200,180,255,0)');
+      ox.fillStyle = hg; ox.fillRect(hx - hr, hy - hr, hr * 2, hr * 2);
+    }
+    ox.globalCompositeOperation = 'source-over';
   }
 
   /* ---- text: opening line, and the line that appears when the light has been chased away ---- */
@@ -403,10 +395,6 @@
 
   /* ---- main loop ---- */
   var last = performance.now(), W = 1, H = 1;
-  function gazeAt(px, py) {                     // true if the point is on the sky
-    var q = planePoint(px, py); if (!q) return false;
-    S.mag = q; S.gaze = pointerRay(px, py); return true;
-  }
   function draw(dt) {
     var r = cv.getBoundingClientRect(); W = S.W = r.width; H = S.H = r.height;
     var d = Math.min(window.devicePixelRatio || 1, 2), tg = S.scale * Math.min(d, 1.5);
@@ -414,56 +402,73 @@
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     gl.viewport(0, 0, cv.width, cv.height);
 
-    // hold: pressing and staying still draws the light closer. It gathers over ~3 s and lets go over ~5 s, like a breath.
-    var holding = S.holding || S.eyeHold;
-    S.hold += ((holding ? 1 : 0) - S.hold) * Math.min(dt * (holding ? .6 : .3), 1);
-    var hold = TH !== null ? TH : S.hold;
-    if (S.keyT > 0) { S.keyT -= dt; if (S.keyT <= 0) S.hover = null; }
+    if (S.keyT > 0) { S.keyT -= dt; if (S.keyT <= 0) letGo(); }
     listenStep(dt);
     camStep(dt);
+    if (TP) { var f = TP.split(','); S.hand = [+f[0] * W, +(f[1] || .35) * H]; }
 
-    // gaze: where the pointer rests is where you are looking. Looking at the ground, or away from the page, is looking away.
+    // grip: a hand on the sky holds the curtains, gathering over ~1 s and letting go over ~3 s
+    var q = S.hand ? planePoint(S.hand[0], S.hand[1]) : null, onSky = !!q;
+    if (q) {
+      q[1] = Math.max(150, Math.min(900, q[1]));
+      if (!S.magT) S.mag = q.slice();
+      var px = S.mag[0];
+      S.magT = q; S.mag[0] += (q[0] - S.mag[0]) * Math.min(dt * 5, 1); S.mag[1] += (q[1] - S.mag[1]) * Math.min(dt * 5, 1);
+      if (dt > 0) S.magV += ((S.mag[0] - px) / dt - S.magV) * Math.min(dt * 3, 1);     // km per second, east positive
+      S.handDraw = S.hand.slice();
+    } else { S.magT = null; S.magV += (0 - S.magV) * Math.min(dt * 2, 1); }
+    S.grip += ((onSky ? 1 : 0) - S.grip) * Math.min(dt * (onSky ? 1.2 : .4), 1);
+    if (TP && onSky) { S.grip = 1; S.mag = q.slice(); }
+    S.sway += (Math.max(-1, Math.min(1, S.magV / 500)) - S.sway) * Math.min(dt * 2, 1);
+
+    // hold: a closed hand (or a press) stores energy, like the growth phase before a substorm. It gathers over ~2 to 3 s.
+    // Opening it releases a substorm: it swells over about a second and fades over 5 to 6 s. The longer you held, the bigger it is.
+    var holding = S.ptrHold || S.fist;
+    if (holding) S.holdT += dt;
+    S.hold += ((holding ? 1 : 0) - S.hold) * Math.min(dt * (holding ? .8 : 1.5), 1);
+    if (!holding && S.wasHolding && S.holdT > .15) S.subA = Math.max(S.subA, .35 + .65 * Math.min(1, S.holdT / 2.5));
+    if (!holding) S.holdT = 0;
+    S.wasHolding = holding;
+    S.subA *= Math.exp(-dt / 1.1);
+    S.sub += (S.subA - S.sub) * Math.min(dt * (S.subA > S.sub ? 3 : .35), 1);
+    var hold = TH !== null ? TH : S.hold, sub = TS !== null ? TS : S.sub;
+
+    // chase: waving wildly tears the light apart
     if (dt > 0) {
       S.spd += (S.kick / dt - S.spd) * Math.min(dt * 4, 1);          // screen heights per second
-      S.still = S.spd < .06 ? S.still + dt : 0;
-      var onSky = S.hover ? gazeAt(S.hover[0], S.hover[1]) : false;
-      S.look += ((onSky ? 1 : 0) - S.look) * Math.min(dt * (onSky ? .9 : .45), 1);
-      var calmT = (!onSky || S.still > 1.5 || holding) ? 1 : 0;
-      S.calm += (calmT - S.calm) * Math.min(dt * (calmT > S.calm ? .5 : 1.2), 1);
-      var chaseT = S.spd > .25 ? 1 : 0;
-      S.chase += (chaseT - S.chase) * Math.min(dt * (chaseT > S.chase ? .6 : .4), 1);
+      var chaseT = S.spd > .8 ? 1 : 0;
+      S.chase += (chaseT - S.chase) * Math.min(dt * (chaseT > S.chase ? .5 : .4), 1);
     }
     S.kick = 0;
-    if (TG) { var f = TG.split(','); S.hover = [+f[0] * W, +(f[1] || .35) * H]; if (gazeAt(S.hover[0], S.hover[1])) S.look = 1; }
-    if (TC !== null) S.calm = +TC;
 
-    // life: stillness, looking away, holding and the chorus feed it; chasing drains it
+    // life: a gentle hand and substorms feed it; wild waving drains it; left alone it settles around 0.6
     var pulse = envL * S.listen;
-    S.life = Math.max(.07, Math.min(1, S.life + dt * (.07 * S.calm + .22 * hold + .02 * pulse - .07 * S.chase - .012)));
+    S.life = Math.max(.07, Math.min(1, S.life + dt * (.06 * S.grip * (1 - S.chase) + .3 * sub + .02 * pulse - .08 * S.chase
+                                                       + .04 * (.6 - S.life) * (1 - S.grip) * (1 - S.chase))));
 
-    // the bright core keeps its distance from your gaze, and comes closer while you hold
-    var wander = 70 * Math.sin(S.time * .05), dx = S.coreX - S.mag[0], rad = 320 - 140 * hold;
-    var side = dx !== 0 ? Math.sign(dx) : (S.mag[0] > 0 ? -1 : 1);
-    var near = Math.max(0, Math.min(1, 1 - (Math.abs(dx) - rad) / 120));
-    var tx = Math.max(-330, Math.min(330, wander + (S.mag[0] + side * rad - wander) * S.look * near));
-    S.coreX += (tx - S.coreX) * Math.min(dt * (.35 + .4 * hold), 1);
-    if (TG) { for (var it = 0; it < 60; it++) { dx = S.coreX - S.mag[0]; side = dx !== 0 ? Math.sign(dx) : (S.mag[0] > 0 ? -1 : 1); near = Math.max(0, Math.min(1, 1 - (Math.abs(dx) - rad) / 120)); S.coreX += (Math.max(-330, Math.min(330, wander + (S.mag[0] + side * rad - wander) * S.look * near)) - S.coreX) * .2; } }   // ?test: settle the core
+    // the bright core drifts on its own, and comes to your hand while you hold the light
+    var wander = 70 * Math.sin(S.time * .05);
+    var tx = Math.max(-330, Math.min(330, wander + (S.mag[0] - wander) * S.grip));
+    S.coreX += (tx - S.coreX) * Math.min(dt * .8, 1);
+    if (TP) S.coreX = tx;
+    var act = Math.max(.1, .15 + 1.0 * S.life + .5 * sub - .35 * hold + .25 * envH * S.listen);
     S.time += dt * (reduce ? .3 : 1);
+    S.tm += dt * (.55 + .7 * act) * (reduce ? .3 : 1);            // curtain clock, so speed changes never jump the phase
 
-    gl.uniform2f(U.R, cv.width, cv.height); gl.uniform1f(U.T, S.time);
+    gl.uniform2f(U.R, cv.width, cv.height); gl.uniform1f(U.T, S.time); gl.uniform1f(U.uTm, S.tm);
     gl.uniform1f(U.uYaw, CAM.yaw); gl.uniform1f(U.uPitch, CAM.pitch); gl.uniform1f(U.uTan, Math.tan(CAM.fov / 2));
-    gl.uniform1f(U.uPeak, PEAK); gl.uniform1f(U.uAct, .15 + 1.0 * S.life + .3 * hold + .25 * envH * S.listen); gl.uniform1f(U.uHold, hold);
+    gl.uniform1f(U.uPeak, PEAK - 22 * sub); gl.uniform1f(U.uAct, act); gl.uniform1f(U.uHold, hold);
     gl.uniform1f(U.uEye, 0);
-    gl.uniform2f(U.uMag, S.mag[0], S.mag[1]); gl.uniform3f(U.uGaze, S.gaze[0], S.gaze[1], S.gaze[2]);
-    gl.uniform1f(U.uLook, S.look); gl.uniform1f(U.uCalm, S.calm);
+    gl.uniform2f(U.uMag, S.mag[0], S.mag[1]);
+    gl.uniform1f(U.uGrip, S.grip); gl.uniform1f(U.uSway, S.sway * (1 - .5 * hold)); gl.uniform1f(U.uSub, sub);
     gl.uniform1f(U.uListen, S.listen); gl.uniform1f(U.uPulse, envL);
     gl.uniform1i(U.uPal, 0); gl.uniform1i(U.uGround, 2);
-    gl.uniform1f(U.uCore, Math.pow(S.life, 1.3) * (1 + .25 * hold) * (1 + .3 * pulse)); gl.uniform1f(U.uCoreX, S.coreX); gl.uniform1f(U.uGrain, .05);
+    gl.uniform1f(U.uCore, Math.pow(S.life, 1.3) * (1 + .25 * S.grip) * (1 + .3 * pulse) * (1 + .35 * sub)); gl.uniform1f(U.uCoreX, S.coreX); gl.uniform1f(U.uGrain, .05);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     drawOverlay(W, H, d);
-    if (dbg) dbg.textContent = 'life ' + S.life.toFixed(2) + '  look ' + S.look.toFixed(2) + '  calm ' + S.calm.toFixed(2) + '  chase ' + S.chase.toFixed(2) + '  speed ' + S.spd.toFixed(2) +
+    if (dbg) dbg.textContent = 'life ' + S.life.toFixed(2) + '  grip ' + S.grip.toFixed(2) + '  hold ' + S.hold.toFixed(2) + '  sub ' + S.sub.toFixed(2) + '  chase ' + S.chase.toFixed(2) + '  speed ' + S.spd.toFixed(2) + '  sway ' + S.sway.toFixed(2) +
       '\nlisten ' + S.listen.toFixed(2) + (snd ? '  low ' + snd.lv[0].toFixed(2) + '  high ' + snd.lv[1].toFixed(2) : '') + '  pulse ' + envL.toFixed(2) + '  chirp ' + envH.toFixed(2) +
-      (cam ? '\ncamera ' + (cam.on ? (cam.base ? (cam.face ? 'face' : 'no face') : 'calibrating') : 'loading') + '  yaw ' + cam.yaw.toFixed(2) + '  pitch ' + cam.pitch.toFixed(2) + '  eyes ' + cam.eyes.toFixed(2) + (cam.away ? '  away' : '') + (S.eyeHold ? '  closed' : '') : '');
+      (cam ? '\ncamera ' + (cam.on ? (cam.hand ? 'hand' : 'no hand') : 'loading') + '  reach ' + cam.reach.toFixed(2) + (S.fist ? '  fist' : '  open') : '');
   }
   function frame(now) {
     var dt = Math.min((now - last) / 1000, .1); last = now;
@@ -477,7 +482,7 @@
   }
   if (test) { S.scale = .5; var m = /[?&]life=([\d.]+)/.exec(location.search); if (m) S.life = +m[1]; tA = 3; }
   requestAnimationFrame(frame);
-  window.__aurora = S; window.__cam = function () { return cam; }; window.__headPose = headPose; window.__camT = CAMT; window.__listen = function () { return snd ? { on: snd.on, loaded: !!snd.buf, lv: snd.lv.slice(), raw: (snd.raw || []).slice(), envL: envL, envH: envH } : null; };
+  window.__aurora = S; window.__cam = function () { return cam; }; window.__handPose = handPose; window.__camT = CAMT; window.__listen = function () { return snd ? { on: snd.on, loaded: !!snd.buf, lv: snd.lv.slice(), raw: (snd.raw || []).slice(), envL: envL, envH: envH } : null; };
 })();
 </script>
 </body>
