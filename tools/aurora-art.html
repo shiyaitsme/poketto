@@ -371,15 +371,6 @@
       g.addColorStop(1, 'rgba(120,80,200,0)');
       ox.fillStyle = g; ox.fillRect(0, 0, W, H);
     }
-    // your hand: a faint point of light, so you can see what is holding the curtain. It tightens while the hand is closed.
-    if (S.handDraw && S.grip > .01) {
-      var hx = S.handDraw[0], hy = S.handDraw[1], hr = 40 - 18 * S.hold, a = .5 * S.grip * (1 + .4 * S.hold);
-      var hg = ox.createRadialGradient(hx, hy, 0, hx, hy, hr);
-      hg.addColorStop(0, 'rgba(250,246,236,' + a.toFixed(3) + ')');
-      hg.addColorStop(.25, 'rgba(240,220,245,' + (a * .45).toFixed(3) + ')');
-      hg.addColorStop(1, 'rgba(200,180,255,0)');
-      ox.fillStyle = hg; ox.fillRect(hx - hr, hy - hr, hr * 2, hr * 2);
-    }
     ox.globalCompositeOperation = 'source-over';
   }
 
@@ -415,7 +406,6 @@
       var px = S.mag[0];
       S.magT = q; S.mag[0] += (q[0] - S.mag[0]) * Math.min(dt * 5, 1); S.mag[1] += (q[1] - S.mag[1]) * Math.min(dt * 5, 1);
       if (dt > 0) S.magV += ((S.mag[0] - px) / dt - S.magV) * Math.min(dt * 3, 1);     // km per second, east positive
-      S.handDraw = S.hand.slice();
     } else { S.magT = null; S.magV += (0 - S.magV) * Math.min(dt * 2, 1); }
     S.grip += ((onSky ? 1 : 0) - S.grip) * Math.min(dt * (onSky ? 1.2 : .4), 1);
     if (TP && onSky) { S.grip = 1; S.mag = q.slice(); }
