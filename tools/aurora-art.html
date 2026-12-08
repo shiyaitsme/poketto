@@ -11,9 +11,10 @@
   html, body { margin: 0; height: 100%; background: #05040b; overflow: hidden; }
   body { color: var(--fg); font-family: "Cormorant Garamond", Georgia, "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", serif; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  #art { touch-action: none; cursor: crosshair; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  #art { touch-action: none; cursor: default; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .credit { position: absolute; left: 24px; bottom: 14px; margin: 0; max-width: 70vw; font-size: 11px; letter-spacing: .05em; color: var(--dim); opacity: .55; }
   .credit a { color: inherit; text-underline-offset: 3px; }
+  #art.nocur { cursor: none; }
   #over { pointer-events: none; }
   .fallback { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; }
   .fallback[hidden] { display: none; }
@@ -96,7 +97,7 @@
   // sub: substorm envelope. chase: waving wildly, which tears the light apart.
   var S = { time: test ? 6 : 0, tm: test ? 7 : 0, life: .6, kick: 0, spd: 0, chase: 0, listen: 0,
             hand: null, mag: [0, 300], magT: null, magV: 0, grip: 0, sway: 0, keyT: 0, coreX: 0,
-            hold: 0, ptrHold: false, fist: false, wasHolding: false, holdT: 0, subA: 0, sub: 0,
+            hold: 0, ptrHold: false, ptrIdle: 0, noCur: false, fist: false, wasHolding: false, holdT: 0, subA: 0, sub: 0,
             scale: .6, ft: 16, idle: 0, seenBright: false, W: 1, H: 1 };
   var dbg = null;
   if (/[?&]debug\b/.test(location.search)) { dbg = document.createElement('pre'); dbg.style.cssText = 'position:absolute;left:24px;bottom:34px;margin:0;font:12px/1.4 monospace;color:#f3b6e6;z-index:9;pointer-events:none'; document.body.appendChild(dbg); }
@@ -133,7 +134,7 @@
     lastP = p; S.hand = p;
   }
   function letGo() { S.hand = null; lastP = null; }
-  cv.addEventListener('pointermove', function (e) { if (camOn()) return; moveHand(local(e)); S.keyT = 0; });
+  cv.addEventListener('pointermove', function (e) { S.ptrIdle = 0; if (camOn()) return; moveHand(local(e)); S.keyT = 0; });
   cv.addEventListener('pointerdown', function (e) {
     S.ptrHold = true; if (camOn()) return; lastP = null; moveHand(local(e)); S.keyT = 0;
     if (cv.setPointerCapture) try { cv.setPointerCapture(e.pointerId); } catch (er) {}
@@ -394,6 +395,10 @@
     gl.viewport(0, 0, cv.width, cv.height);
 
     if (S.keyT > 0) { S.keyT -= dt; if (S.keyT <= 0) letGo(); }
+    // the mouse pointer: hidden while the camera is on, and after 2 s without moving, so only the sky is left
+    S.ptrIdle += dt;
+    var noCur = camOn() || S.ptrIdle > 2;
+    if (noCur !== S.noCur) { S.noCur = noCur; cv.classList.toggle('nocur', noCur); }
     listenStep(dt);
     camStep(dt);
     if (TP) { var f = TP.split(','); S.hand = [+f[0] * W, +(f[1] || .35) * H]; }
