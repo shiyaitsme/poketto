@@ -44,9 +44,33 @@ g.seq.vec.numBlocks = 4
 for i, n in enumerate(('uA', 'uB', 'uC', 'uD')):
     getattr(g.par, 'vec%dname' % i).val = n
 
+MISSING = []
+def setp(o, **kw):
+    for k, v in kw.items():
+        if hasattr(o.par, k):
+            setattr(o.par, k, v)
+        else:
+            MISSING.append(o.name + '.' + k)
+
+# the line that appears when a substorm arrives from someone far away (the same words as the web page)
+line = c.create(textTOP, 'line')
+line.nodeX, line.nodeY = 250, 380
+setp(line, outputresolution='custom', resolutionw=W, resolutionh=H,
+     text='地球另一端，有人松开了手。\nSomewhere on the other side of the Earth, someone let go.',
+     font='Songti SC', fontsizex=26, alignx='center', aligny='bottom', positiony=H * .11,
+     fontcolorr=.914, fontcolorg=.902, fontcolorb=.949, bgalpha=0)
+fade = c.create(levelTOP, 'line_fade')
+fade.nodeX, fade.nodeY = 400, 380
+fade.inputConnectors[0].connect(line)
+setp(fade, opacity=0)
+comp = c.create(overTOP, 'over1')
+comp.nodeX, comp.nodeY = 450, 200
+comp.inputConnectors[0].connect(fade)
+comp.inputConnectors[1].connect(g)
+
 out = c.create(nullTOP, 'out')
-out.nodeX, out.nodeY = 450, 200
-out.inputConnectors[0].connect(g)
+out.nodeX, out.nodeY = 600, 200
+out.inputConnectors[0].connect(comp)
 out.viewer = True
 c.par.top = out.name
 
@@ -65,6 +89,26 @@ ser.par.clamp = True
 ser.par.maxlines = 5
 ser.par.active = False
 
+# Resonance: the same shared room as the web page. A substorm set off here reaches everyone watching online,
+# and theirs reach the installation. Turn ws1's Active off to run the installation on its own.
+cb = c.create(textDAT, 'ws_callbacks')
+cb.nodeX, cb.nodeY = 0, -400
+cb.text = '''def onConnect(dat):
+\top('state').module.ws_state(True)
+\treturn
+def onDisconnect(dat):
+\top('state').module.ws_state(False)
+\treturn
+def onReceiveText(dat, rowIndex, message):
+\top('state').module.remote(message)
+\treturn
+'''
+ws = c.create(websocketDAT, 'ws1')
+ws.nodeX, ws.nodeY = 250, -400
+RES_URL = globals().get('AURORA_RES_URL') or 'poketto.shiya9863.workers.dev/api/resonance?from=td'   # no ws:// prefix; port 443 means secure
+setp(ws, netaddress=RES_URL, port=globals().get('AURORA_RES_PORT') or 443,
+     callbacks=cb.name, active=True)
+
 dbg = c.create(textDAT, 'debug')
 dbg.nodeX, dbg.nodeY = 250, -200
 
@@ -74,3 +118,5 @@ win.par.winop = c.path
 win.par.winw, win.par.winh = W, H
 
 print('aurora: built /project1/aurora and /project1/window1')
+if MISSING:
+    print('aurora: these parameters were not found (TouchDesigner version difference): ' + ', '.join(MISSING))

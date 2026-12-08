@@ -3,6 +3,9 @@
 #   pointer  - the mouse over the `aurora` container (testing on a laptop): position = hand, press = closed hand
 #   magnet   - the Arduino magnetometer on the Serial DAT `serial1`: a magnet close to the sensor disturbs
 #              the field, which stores energy (growth phase); taking it away releases a substorm
+#   remote   - the WebSocket DAT `ws1`: substorms set off by anyone watching the web page arrive here,
+#              and the installation's own substorms are sent out to them (worker.js, Resonance)
+import json
 import math
 
 # Tuning for the magnet, in microtesla. Earth's field is about 25 to 65 uT; a small magnet a few cm away adds hundreds.
@@ -17,7 +20,34 @@ PEAK = 130.0
 S = dict(time=0.0, tm=0.0, life=.6, spd=0.0, chase=0.0, last=None,
          mag=[0.0, 300.0], have_mag=False, magv=0.0, grip=0.0, sway=0.0, corex=0.0,
          hold=0.0, was_holding=False, hold_t=0.0, sub_a=0.0, sub=0.0,
-         base=None, dist=0.0, magnet=False, serial_age=99.0, field=0.0)
+         base=None, dist=0.0, magnet=False, serial_age=99.0, field=0.0,
+         ws=False, ping_t=0.0, remote_t=0.0, line=0.0, sent=0, got=0)
+
+
+def ws_state(connected):
+    S['ws'] = connected
+
+
+def remote(message):
+    """A substorm from someone far away: the same substorm, a little softer, and the line saying so."""
+    if message == 'pong':
+        return
+    try:
+        m = json.loads(message)
+        s = float(m.get('s'))
+    except (ValueError, TypeError, AttributeError):
+        return
+    if m.get('t') != 'sub' or not (0 <= s <= 1):
+        return
+    S['sub_a'] = max(S['sub_a'], .85 * s)
+    S['remote_t'] = 7.0
+    S['got'] += 1
+
+
+def _send(obj):
+    ws = op('ws1')
+    if ws is not None and S['ws']:
+        ws.sendText(obj if isinstance(obj, str) else json.dumps(obj))
 
 
 def _ray(px, py, W, H):
@@ -114,7 +144,10 @@ def step():
         S['hold_t'] += dt
     S['hold'] = _toward(S['hold'], 1.0 if holding else 0.0, .8 if holding else 1.5, dt)
     if not holding and S['was_holding'] and S['hold_t'] > .15:
-        S['sub_a'] = max(S['sub_a'], .35 + .65 * min(1.0, S['hold_t'] / 2.5))
+        strength = .35 + .65 * min(1.0, S['hold_t'] / 2.5)
+        S['sub_a'] = max(S['sub_a'], strength)
+        _send({'t': 'sub', 's': round(strength, 2)})
+        S['sent'] += 1
     if not holding:
         S['hold_t'] = 0.0
     S['was_holding'] = holding
@@ -149,9 +182,22 @@ def step():
         for c, x in zip('xyzw', v):
             setattr(g.par, 'vec%dvalue%s' % (i, c), x)
 
+    # keep the connection open, and fade the line in and out over about 2 s
+    S['ping_t'] += dt
+    if S['ping_t'] > 30:
+        S['ping_t'] = 0.0
+        _send('ping')
+    S['remote_t'] = max(0.0, S['remote_t'] - dt)
+    S['line'] = _toward(S['line'], 1.0 if S['remote_t'] > 0 else 0.0, 1.0, dt)
+    fade = op('line_fade')
+    if fade is not None:
+        fade.par.opacity = S['line']
+
     dbg = op('debug')
     if dbg is not None:
         dbg.text = ('life %.2f  grip %.2f  hold %.2f  sub %.2f  chase %.2f\n'
-                    'magnet %s  disturbance %.1f uT  field %.1f uT  serial %s'
+                    'magnet %s  disturbance %.1f uT  field %.1f uT  serial %s\n'
+                    'resonance %s  sent %d  received %d'
                     % (S['life'], S['grip'], hold, sub, S['chase'], 'on' if magnet else 'off',
-                       S['dist'], S['field'], 'ok' if S['serial_age'] < 1 else 'no data'))
+                       S['dist'], S['field'], 'ok' if S['serial_age'] < 1 else 'no data',
+                       'connected' if S['ws'] else 'offline', S['sent'], S['got']))

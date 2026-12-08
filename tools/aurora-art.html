@@ -21,6 +21,7 @@
   .line { position: absolute; left: 0; right: 0; bottom: 11vh; margin: 0; padding: 0 24px; text-align: center; pointer-events: none;
     opacity: 0; transition: opacity 2.4s ease; text-shadow: 0 0 24px rgba(5,4,11,.9); }
   .line.on { opacity: 1; }
+  .line.quick { transition-duration: .5s; }
   .line .zh { display: block; font-size: clamp(17px, 2.3vw, 26px); letter-spacing: .14em; }
   .line .en { display: block; margin-top: .55em; font-size: clamp(14px, 1.7vw, 20px); font-style: italic; letter-spacing: .04em; color: var(--dim); }
   .line .hint { display: block; margin-top: 1.1em; font-size: clamp(12px, 1.3vw, 15px); letter-spacing: .12em; color: var(--dim); opacity: .8; }
@@ -43,7 +44,7 @@
 </head>
 <body>
 <canvas id="art" tabindex="0" role="img"
-  aria-label="Interactive generative aurora. 交互式生成极光。Aurora curtains are strung along Earth's magnetic field lines; here your hand holds one. Move the pointer, or your hand with Camera on, and the curtains gather and follow. Press and hold, or close your hand, to store energy; release to set off a substorm. Wave wildly and the light tears apart. Listen plays Earth's chorus, recorded in space, and the light pulses with it. 极光沿着地球的磁力线排列，这里由你的手握住一根。移动鼠标，或打开镜头用手，光幕会聚过来跟着你。按住或握拳积蓄能量，松开引发一次亚暴。乱挥手，光会被扯碎。聆听会播放在太空中录到的地球合唱，光随之脉动。"></canvas>
+  aria-label="Interactive generative aurora. 交互式生成极光。Aurora curtains are strung along Earth's magnetic field lines; here your hand holds one. Move the pointer, or your hand with Camera on, and the curtains gather and follow. Press and hold, or close your hand, to store energy; release to set off a substorm. Wave wildly and the light tears apart. When anyone else watching, on the web or in the installation, sets off a substorm, it reaches you too. Listen plays Earth's chorus, recorded in space, and the light pulses with it. 极光沿着地球的磁力线排列，这里由你的手握住一根。移动鼠标，或打开镜头用手，光幕会聚过来跟着你。按住或握拳积蓄能量，松开引发一次亚暴。乱挥手，光会被扯碎。任何其他正在看的人（网页上或展厅里）引发亚暴，你这里也会同时爆发。聆听会播放在太空中录到的地球合唱，光随之脉动。"></canvas>
 <canvas id="over" aria-hidden="true"></canvas>
 <div class="fallback" id="fallback" hidden><p>这个浏览器打不开 WebGL2，看不到极光。<br><i>WebGL2 is not available in this browser.</i></p></div>
 
@@ -58,6 +59,7 @@
 <p class="toast" id="toast" role="status" aria-live="polite"></p>
 
 <p class="line" id="lineA" aria-live="polite"><span class="zh">抬起手，握住一道极光。</span><span class="en">Raise your hand. Hold a curtain of light.</span><span class="hint">慢慢移动，它跟着你。握紧，再松开 · Move slowly, it follows you. Hold, then let go</span><span class="hint">右上角「镜头」用你的手，「聆听」最好戴上耳机 · Camera, to use your hand · Listen, ideally with headphones</span></p>
+<p class="line" id="lineC" aria-live="polite"><span class="zh">地球另一端，有人松开了手。</span><span class="en">Somewhere on the other side of the Earth, someone let go.</span></p>
 <p class="line" id="lineB" aria-live="polite"><span class="zh">共振停了。想象需要被一直维系。</span><span class="en">The resonance has stopped. Imagination has to be kept alive.</span></p>
 <p class="credit">地球的合唱 Earth's chorus: Van Allen Probes A, EMFISIS Waves, University of Iowa, 2014-03-02 · CC BY 3.0 · <a href="http://www-pw.physics.uiowa.edu/rbsp/audio" target="_blank" rel="noopener">www-pw.physics.uiowa.edu/rbsp/audio</a></p>
 
@@ -97,7 +99,7 @@
   // sub: substorm envelope. chase: waving wildly, which tears the light apart.
   var S = { time: test ? 6 : 0, tm: test ? 7 : 0, life: .6, kick: 0, spd: 0, chase: 0, listen: 0,
             hand: null, mag: [0, 300], magT: null, magV: 0, grip: 0, sway: 0, keyT: 0, coreX: 0,
-            hold: 0, ptrHold: false, ptrIdle: 0, noCur: false, fist: false, wasHolding: false, holdT: 0, subA: 0, sub: 0,
+            hold: 0, ptrHold: false, ptrIdle: 0, noCur: false, remoteT: 0, fist: false, wasHolding: false, holdT: 0, subA: 0, sub: 0,
             scale: .6, ft: 16, idle: 0, seenBright: false, W: 1, H: 1 };
   var dbg = null;
   if (/[?&]debug\b/.test(location.search)) { dbg = document.createElement('pre'); dbg.style.cssText = 'position:absolute;left:24px;bottom:34px;margin:0;font:12px/1.4 monospace;color:#f3b6e6;z-index:9;pointer-events:none'; document.body.appendChild(dbg); }
@@ -321,6 +323,36 @@
     else if (S.hand) { letGo(); S.fist = false; S.holdT = 0; }         // the hand left: let go quietly, no substorm
   }
 
+  /* ---- resonance: a substorm set off here reaches everyone else watching, on the web or in the installation ---- */
+  // The relay is the Worker at /api/resonance (worker.js). Only the strength of each substorm is sent; nothing is stored.
+  var RES = { ws: null, tries: 0, timer: 0, ping: 0 };
+  function resConnect() {
+    if (test || !('WebSocket' in window) || !/^https?:$/.test(location.protocol)) return;
+    var ws;
+    try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/resonance?from=web'); }
+    catch (e) { resRetry(); return; }
+    RES.ws = ws;
+    ws.onopen = function () {
+      RES.tries = 0; clearInterval(RES.ping);
+      RES.ping = setInterval(function () { if (ws.readyState === 1) ws.send('ping'); }, 30000);   // keeps the connection open
+    };
+    ws.onmessage = function (e) {
+      if (e.data === 'pong') return;
+      var m; try { m = JSON.parse(e.data); } catch (er) { return; }
+      if (m && m.t === 'sub') remoteSub(+m.s);
+    };
+    ws.onclose = function () { clearInterval(RES.ping); if (RES.ws === ws) { RES.ws = null; resRetry(); } };
+  }
+  function resRetry() { clearTimeout(RES.timer); RES.timer = setTimeout(resConnect, Math.min(30000, 2000 * Math.pow(2, RES.tries++))); }
+  function resSend(s) { var ws = RES.ws; if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'sub', s: Math.round(s * 100) / 100 })); }
+  // someone far away let go: the same substorm, a little softer, and a line saying where it came from
+  function remoteSub(s) {
+    if (!(s >= 0 && s <= 1) || document.hidden) return;
+    S.subA = Math.max(S.subA, .85 * s); S.remoteT = 7;
+    if (tA < 11) { tA = 11; lineA.classList.add('quick'); }     // the opening line steps aside and does not come back
+  }
+  resConnect();
+
   /* ---- fullscreen / save ---- */
   $('fsBtn').addEventListener('click', function () {
     if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
@@ -376,13 +408,15 @@
   }
 
   /* ---- text: opening line, and the line that appears when the light has been chased away ---- */
-  var lineA = $('lineA'), lineB = $('lineB'), tA = 0;
+  var lineA = $('lineA'), lineB = $('lineB'), lineC = $('lineC'), tA = 0;
   function textStep(dt) {
     tA += dt;
-    lineA.classList.toggle('on', tA > 1.2 && tA < 11);
+    S.remoteT = Math.max(0, S.remoteT - dt);
+    lineC.classList.toggle('on', S.remoteT > 0);
+    lineA.classList.toggle('on', tA > 1.2 && tA < 11 && S.remoteT <= 0);
     if (S.life > .6) S.seenBright = true;
     if (tA > 12 && S.seenBright && S.life < .22) S.idle += dt; else S.idle = 0;
-    lineB.classList.toggle('on', S.idle > 2.5);
+    lineB.classList.toggle('on', S.idle > 2.5 && S.remoteT <= 0);
   }
 
   /* ---- main loop ---- */
@@ -421,7 +455,10 @@
     var holding = S.ptrHold || S.fist;
     if (holding) S.holdT += dt;
     S.hold += ((holding ? 1 : 0) - S.hold) * Math.min(dt * (holding ? .8 : 1.5), 1);
-    if (!holding && S.wasHolding && S.holdT > .15) S.subA = Math.max(S.subA, .35 + .65 * Math.min(1, S.holdT / 2.5));
+    if (!holding && S.wasHolding && S.holdT > .15) {
+      var strength = .35 + .65 * Math.min(1, S.holdT / 2.5);
+      S.subA = Math.max(S.subA, strength); resSend(strength);
+    }
     if (!holding) S.holdT = 0;
     S.wasHolding = holding;
     S.subA *= Math.exp(-dt / 1.1);
@@ -477,7 +514,7 @@
   }
   if (test) { S.scale = .5; var m = /[?&]life=([\d.]+)/.exec(location.search); if (m) S.life = +m[1]; tA = 3; }
   requestAnimationFrame(frame);
-  window.__aurora = S; window.__cam = function () { return cam; }; window.__handPose = handPose; window.__camT = CAMT; window.__listen = function () { return snd ? { on: snd.on, loaded: !!snd.buf, lv: snd.lv.slice(), raw: (snd.raw || []).slice(), envL: envL, envH: envH } : null; };
+  window.__aurora = S; window.__remoteSub = remoteSub; window.__res = RES; window.__cam = function () { return cam; }; window.__handPose = handPose; window.__camT = CAMT; window.__listen = function () { return snd ? { on: snd.on, loaded: !!snd.buf, lv: snd.lv.slice(), raw: (snd.raw || []).slice(), envL: envL, envH: envH } : null; };
 })();
 </script>
 </body>

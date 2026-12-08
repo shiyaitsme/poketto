@@ -13,5 +13,14 @@
   },
   "kv_namespaces": [
     { "binding": "TIMELINE_KV" }
+  ],
+  // Resonance room for the aurora art piece (worker.js). SQLite-backed, the kind the Workers Free plan allows.
+  "durable_objects": {
+    "bindings": [
+      { "name": "RESONANCE", "class_name": "Resonance" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Resonance"] }
   ]
 }

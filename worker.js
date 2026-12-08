@@ -1,4 +1,6 @@
 // Poketto Worker: serves the static site and stores the timeline's "my events" in KV.
+// It also relays substorms for the aurora art piece (see Resonance below).
+// GET  /api/resonance        -> WebSocket      art piece: substorms shared between everyone watching
 // GET  /api/timeline         -> { data }       public, read-only
 // PUT  /api/timeline         -> saves data     edit key required
 // POST /api/timeline/unlock  -> { ok: true }   checks the edit key, writes nothing
@@ -11,6 +13,8 @@
 // or the same token in X-Edit-Key.
 // Missing secret, missing key, or a wrong key → 401 { error: "unauthorized" }.
 // An unset EDIT_PASS does not open writes.
+import { DurableObject } from 'cloudflare:workers';
+
 const MAX_BYTES = 100 * 1024;
 
 const json = (obj, status = 200) =>
@@ -89,9 +93,56 @@ async function unlock(request, env) {
   return json({ ok: true });
 }
 
+// Resonance: one shared room for tools/aurora-art.html and the TouchDesigner installation.
+// When someone lets go and sets off a substorm, everyone else connected sees one too, wherever they are.
+// Messages in:  {"t":"sub","s":0..1}  (and the text "ping", answered "pong" without waking the object)
+// Messages out: {"t":"sub","s":0..1,"from":"web"|"td"}  to everyone except the sender
+// Nothing is stored. Limits: 500 connections, one substorm per connection every 3 s, one relayed per 0.8 s overall.
+const RES_MAX_PEERS = 500, RES_PEER_GAP = 3000, RES_ROOM_GAP = 800;
+export class Resonance extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.lastRelay = 0;
+    this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+  async fetch(request) {
+    if (this.ctx.getWebSockets().length >= RES_MAX_PEERS) return new Response('full', { status: 503 });
+    const from = new URL(request.url).searchParams.get('from') === 'td' ? 'td' : 'web';
+    const [client, server] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server);              // hibernation API: idle sockets cost nothing
+    server.serializeAttachment({ from, last: 0 });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  webSocketMessage(ws, msg) {
+    if (typeof msg !== 'string' || msg.length > 200) return;
+    let m;
+    try { m = JSON.parse(msg); } catch (_) { return; }
+    if (!m || m.t !== 'sub') return;
+    const s = Number(m.s);
+    if (!(s >= 0 && s <= 1)) return;
+    const a = ws.deserializeAttachment() || { from: 'web', last: 0 }, now = Date.now();
+    if (now - (a.last || 0) < RES_PEER_GAP || now - this.lastRelay < RES_ROOM_GAP) return;
+    a.last = now; ws.serializeAttachment(a); this.lastRelay = now;
+    const out = JSON.stringify({ t: 'sub', s: Math.round(s * 100) / 100, from: a.from });
+    for (const peer of this.ctx.getWebSockets()) {
+      if (peer !== ws) { try { peer.send(out); } catch (_) { /* already closing */ } }
+    }
+  }
+  webSocketClose(ws, code) { try { ws.close(code, 'bye'); } catch (_) { /* already closed */ } }
+  webSocketError() {}
+}
+function resonance(request, env) {
+  if ((request.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return json({ error: 'websocket' }, 426);
+  // Browsers send Origin: only this site's own pages may join. TouchDesigner sends none.
+  const origin = request.headers.get('origin');
+  if (origin && origin !== new URL(request.url).origin) return json({ error: 'origin' }, 403);
+  const room = env.RESONANCE.get(env.RESONANCE.idFromName('sky'));
+  return room.fetch(request);
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/resonance') return resonance(request, env);
     if (url.pathname === '/api/timeline') return timeline(request, env);
     if (url.pathname === '/api/timeline/unlock') return unlock(request, env);
     return env.ASSETS.fetch(request);
