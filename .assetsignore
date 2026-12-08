@@ -3,3 +3,4 @@ README.md
 .assetsignore
 worker.js
 docs/
+installation/
