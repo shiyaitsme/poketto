@@ -17,8 +17,12 @@ for name in ('aurora', 'window1'):
     if old is not None:
         old.destroy()
 
+# place below whatever is already in the project (a new project has TouchDesigner's demo network)
+others = [o for o in root.children if o.name not in ('aurora', 'window1')]
+Y = min([o.nodeY for o in others], default=0) - 350
 c = root.create(containerCOMP, 'aurora')
-c.nodeX, c.nodeY = 0, 0
+c.nodeX, c.nodeY = 0, Y
+c.nodeWidth, c.nodeHeight = 256, 160
 c.par.w, c.par.h = W, H
 
 
@@ -133,10 +137,11 @@ dbg = c.create(textDAT, 'debug')
 dbg.nodeX, dbg.nodeY = 250, -200
 
 win = root.create(windowCOMP, 'window1')
-win.nodeX, win.nodeY = 300, 0
+win.nodeX, win.nodeY = 300, Y
 win.par.winop = c.path
 win.par.winw, win.par.winh = W, H
 
+c.viewer = True
 print('aurora: built /project1/aurora and /project1/window1, resonance via ' + RES_URL + ':' + str(RES_PORT))
 if MISSING:
     print('aurora: these parameters were not found (TouchDesigner version difference): ' + ', '.join(MISSING))
