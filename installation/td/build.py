@@ -58,22 +58,53 @@ def setp(o, **kw):
 
 # the line that appears when a substorm arrives from someone far away (the same words as the web page)
 line = c.create(textTOP, 'line')
-line.nodeX, line.nodeY = 250, 380
+line.nodeX, line.nodeY = 400, 380
 setp(line, outputresolution='custom', resolutionw=W, resolutionh=H,
      text='地球另一端，有人松开了手。\nSomewhere on the other side of the Earth, someone let go.',
      font='Songti SC', fontsizex=26, alignx='center', aligny='bottom', positiony=H * .11,
      fontcolorr=.914, fontcolorg=.902, fontcolorb=.949, bgalpha=0)
 fade = c.create(levelTOP, 'line_fade')
-fade.nodeX, fade.nodeY = 400, 380
+fade.nodeX, fade.nodeY = 550, 380
 fade.inputConnectors[0].connect(line)
 setp(fade, opacity=0)
+# Long-exposure trails (2026-12, her TD study): each frame keeps a fading copy of the last one, like a long
+# exposure of a real aurora. Knobs are in the Constant CHOP `trail_controls`; state.py applies them each frame:
+#   base   how much of the last frame stays (0 = no trail, 0.95 = very long)
+#   boost  how much longer the trails get during a substorm
+#   drift  how far the old light rises each frame (fraction of the height; 0 = stays in place)
+tc = c.create(constantCHOP, 'trail_controls')
+tc.nodeX, tc.nodeY = 250, 560
+for i, (n, v) in enumerate((('base', .86), ('boost', .10), ('drift', .0006))):
+    setattr(tc.par, 'const%dname' % i, n)
+    setattr(tc.par, 'const%dvalue' % i, v)
+fb = c.create(feedbackTOP, 'trail_feedback')
+fb.nodeX, fb.nodeY = 250, 50
+fb.inputConnectors[0].connect(g)
+tdecay = c.create(levelTOP, 'trail_decay')
+tdecay.nodeX, tdecay.nodeY = 400, 50
+tdecay.inputConnectors[0].connect(fb)
+tdrift = c.create(transformTOP, 'trail_drift')
+tdrift.nodeX, tdrift.nodeY = 550, 50
+tdrift.inputConnectors[0].connect(tdecay)
+tmix = c.create(compositeTOP, 'trail_mix')
+tmix.nodeX, tmix.nodeY = 400, 200
+tmix.inputConnectors[0].connect(g)
+tmix.inputConnectors[1].connect(tdrift)
+setp(tmix, operand='maximum')
+tout = c.create(nullTOP, 'trail_out')
+tout.nodeX, tout.nodeY = 550, 200
+tout.inputConnectors[0].connect(tmix)
+setp(fb, top=tout.name)
+for o in (fb, tdecay, tdrift, tmix, tout):
+    setp(o, format='rgba16float')     # 8-bit would leave faint ghosts that never fully fade
+
 comp = c.create(overTOP, 'over1')
-comp.nodeX, comp.nodeY = 450, 200
+comp.nodeX, comp.nodeY = 700, 200
 comp.inputConnectors[0].connect(fade)
-comp.inputConnectors[1].connect(g)
+comp.inputConnectors[1].connect(tout)
 
 out = c.create(nullTOP, 'out')
-out.nodeX, out.nodeY = 600, 200
+out.nodeX, out.nodeY = 850, 200
 out.inputConnectors[0].connect(comp)
 out.viewer = True
 c.par.top = out.name

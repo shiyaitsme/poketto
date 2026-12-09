@@ -189,6 +189,13 @@ def step():
         _send('ping')
     S['remote_t'] = max(0.0, S['remote_t'] - dt)
     S['line'] = _toward(S['line'], 1.0 if S['remote_t'] > 0 else 0.0, 1.0, dt)
+    # long-exposure trails: the knobs live in trail_controls so they can be tuned by hand in TouchDesigner
+    tc, td_, tr = op('trail_controls'), op('trail_decay'), op('trail_drift')
+    if tc is not None and td_ is not None:
+        base, boost = tc['base'].eval(), tc['boost'].eval()
+        td_.par.opacity = max(0.0, min(.98, base + boost * sub))
+        if tr is not None:
+            tr.par.ty = tc['drift'].eval()
     fade = op('line_fade')
     if fade is not None:
         fade.par.opacity = S['line']
