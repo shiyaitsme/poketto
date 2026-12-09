@@ -46,6 +46,7 @@ worker.js       静态资源 + 时间线 KV 接口
 - 玩法（2026-12）：手握磁力线。手（指针或镜头里的手）在哪，光幕就聚到哪、跟着走；握住（按住或握拳）是增长相，松开引发亚暴；乱挥会把光扯碎、熄灭并出现结尾句。之前的余光玩法和人脸镜头她作为观众看不懂，已删除。反馈要直接、一眼能懂。麦克风、标签页音乐共享也已删除，原因见 README。
 - 镜头：「镜头」用 MediaPipe Hand Landmarker 找手，握拳判断和参数在 `CAMT`，说明见 README。
 - 共振（2026-12）：网页版和 TD 装置连在 `worker.js` 的 Durable Object `Resonance`（`/api/resonance`），任何一边松手引发的亚暴，所有其他人那边也爆发，并出现「地球另一端，有人松开了手。」（草稿，等她定稿）。本地测试用 `wrangler dev`（wrangler 装在 `/tmp/wr`，不在仓库里）。
+- TD 和网页的融合方式（2026-12，v6）：她在 TD 里搭、调效果，我通过 MCP 读她的网络和数值，翻译成网页着色器（方案 C）。不做推流，也不导出视频。设计上的选择（数值、加什么节点）尽量让她自己在 TD 里做，迭代记录里写清楚哪些是她定的。第一个效果是长曝光残影（`trail_*` 节点，旋钮在 `trail_controls`）。
 - 装置版在 `installation/`（TouchDesigner + Arduino 磁力计，磁铁靠近积蓄、拿开触发亚暴），说明见 `installation/README.md`。`installation/td/aurora.glsl` 由 `make_shader.py` 从网页版着色器生成，改了网页版着色器就重新生成。可以在她的 Mac 上自动测 TD：用 `toeexpand`/`toecollapse` 做一个临时 .toe，里面放一个 Execute DAT，onStart 运行 `build.py`，onFrameStart 存图、写日志、`project.quit(force=True)`。
 - 声音：「聆听」播放范艾伦探测器的合唱录音（`assets/audio/`，CC BY 3.0，页面左下角必须保留署名），光随低频起伏脉动。
 - 着色器是从 `tools/aurora.html` 复制后改的，两者不会自动同步；改科普版的着色器不会影响艺术版。
