@@ -173,6 +173,7 @@ win.par.winop = c.path
 win.par.winw, win.par.winh = W, H
 
 c.viewer = True
+exec(open(os.path.join(TD_DIR, 'tidy.py'), encoding='utf-8').read(), globals())
 print('aurora: built /project1/aurora and /project1/window1, resonance via ' + RES_URL + ':' + str(RES_PORT))
 if MISSING:
     print('aurora: these parameters were not found (TouchDesigner version difference): ' + ', '.join(MISSING))
