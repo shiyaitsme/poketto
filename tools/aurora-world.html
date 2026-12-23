@@ -19,23 +19,17 @@
   .line .zh { display: block; font-size: clamp(17px, 2.3vw, 26px); letter-spacing: .14em; }
   .line .en { display: block; margin-top: .55em; font-size: clamp(14px, 1.7vw, 20px); font-style: italic; letter-spacing: .04em; color: var(--dim); }
   .line .hint { display: block; margin-top: 1.1em; font-size: clamp(12px, 1.3vw, 15px); letter-spacing: .12em; color: var(--dim); opacity: .8; }
-  .tools { position: absolute; top: 14px; right: 16px; display: flex; gap: 2px; opacity: .85; }
   .modes { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px; border-radius: 999px;
     background: rgba(10,8,20,.45); border: 1px solid rgba(233,230,242,.18); backdrop-filter: blur(6px); }
   .modes a { color: var(--dim); text-decoration: none; font-size: 13px; letter-spacing: .1em; padding: 6px 14px; border-radius: 999px; }
   .modes a[aria-current="page"] { color: var(--fg); background: rgba(233,230,242,.14); }
   .modes a:hover { color: var(--fg); }
-  .start { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; background: rgba(5,4,11,.45); transition: opacity .6s; }
-  .start[hidden] { display: none; }
-  .start .card { max-width: 520px; line-height: 1.7; }
-  .start h1 { margin: 0 0 .3em; font-weight: 500; font-size: clamp(22px, 3vw, 32px); letter-spacing: .16em; }
-  .start .en { margin: 0 0 1.4em; font-style: italic; color: var(--dim); }
-  .start ul { list-style: none; margin: 0 0 1.6em; padding: 0; font-size: 15px; letter-spacing: .06em; color: var(--fg); }
-  .start li span { color: var(--dim); }
-  .start button { font: inherit; font-size: 16px; letter-spacing: .14em; color: #05040b; background: #e9e6f2; border: 0; border-radius: 999px; padding: 10px 28px; cursor: pointer; }
-  .start button:hover { background: #f3b6e6; }
-  .bar { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 12px; letter-spacing: .1em; color: var(--dim); pointer-events: none; }
-  .bar[hidden] { display: none; }
+  .hint { position: absolute; left: 0; right: 0; bottom: 18px; margin: 0; text-align: center; font-size: 13px; letter-spacing: .1em; color: var(--fg);
+    text-shadow: 0 0 16px rgba(5,4,11,.95); pointer-events: none; opacity: 0; transition: opacity 1.2s; }
+  .hint.on { opacity: .85; }
+  .hint span { color: var(--dim); }
+  #world { cursor: grab; outline: none; } #world.drag { cursor: grabbing; }
+  .tools { position: absolute; top: 14px; right: 16px; display: flex; gap: 2px; opacity: .85; }
   .tools button { font: inherit; font-size: 13px; letter-spacing: .08em; color: var(--fg); background: none; border: 0; padding: 8px 10px; cursor: pointer; }
   .tools button[aria-pressed="true"] { color: #f3b6e6; }
   .fallback { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; }
@@ -46,23 +40,8 @@
 <canvas id="world" tabindex="0" aria-label="A walkable snowy lakeshore under the aurora. 可以走动的雪地湖岸，头顶是极光。"></canvas>
 <p class="mark"><b>在地球另一端，和极光共振</b> · 漫步 Walk</p>
 <nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html" aria-current="page">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a></nav>
-<div class="tools"><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button><button type="button" id="invBtn" aria-pressed="false" title="Drag the view the other way, like natural scrolling 视角方向反过来，像触控板的自然滚动">视角反转 Invert</button></div>
-<div class="start" id="start"><div class="card">
-  <h1>漫步模式</h1><p class="en">Walk mode · 第一人称走在湖边，抬头看极光</p>
-  <ul id="howDesk">
-    <li>W A S D <span>走路（Shift 快走）</span></li>
-    <li>触控板 / 鼠标 <span>环顾四周，方向反了按 I</span></li>
-    <li>按住空格，再松开 <span>积蓄能量，引发一次亚暴</span></li>
-    <li>Esc <span>停下来，回到这个说明</span></li>
-  </ul>
-  <ul id="howTouch" hidden>
-    <li>左半屏拖动 <span>走路</span></li>
-    <li>右半屏拖动 <span>环顾四周</span></li>
-  </ul>
-  <button type="button" id="goBtn">开始漫步 Start</button>
-  <p class="en" style="margin:1.2em 0 0">想用手和极光互动，切到上方的「共振」模式</p>
-</div></div>
-<p class="bar" id="bar" hidden>WASD 走 · 触控板环顾 · 空格 积蓄/松开 · I 反转 · F 全屏 · Esc 暂停</p>
+<div class="tools"><button type="button" id="helpBtn" title="How to move 怎么操作">操作 ?</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button><button type="button" id="invBtn" aria-pressed="false" title="Turn the other way when you drag 拖动方向反过来">视角反转 Invert</button></div>
+<p class="hint on" id="hint">拖动或双指滑动 <span>环顾</span> · W A S D <span>走路</span> · 按住空格再松开 <span>引发亚暴</span></p>
 <p class="line" id="lineC"><span class="zh">地球另一端，有人松开了手。</span><span class="en">Somewhere on the other side of the Earth, someone let go.</span></p>
 <div class="fallback" id="fallback" hidden><p>这个浏览器打不开 WebGL2，看不到极光。<br><i>WebGL2 is not available in this browser.</i></p></div>
 
@@ -70,7 +49,6 @@
 <script type="module">
 import * as THREE from 'three';
 import { Reflector } from '/assets/vendor/three/Reflector.js';
-import { PointerLockControls } from '/assets/vendor/three/PointerLockControls.js';
 
 const $ = (id) => document.getElementById(id);
 const test = /[?&]test\b/.test(location.search);
@@ -259,44 +237,53 @@ const auroraLight = new THREE.DirectionalLight(0xb08ce0, .5);
 auroraLight.position.set(-200, 500, -900); scene.add(auroraLight);
 const glowCol = new THREE.Color(), nightCol = new THREE.Color(.10, .10, .17), auroraCol = new THREE.Color(.62, .46, .92);
 
-/* ---- walking: pointer lock + WASD on a computer, two thumbs on a phone ---- */
-const controls = new PointerLockControls(camera, document.body);
+/* ---- walking: no pointer lock, nothing grabs your cursor. Drag (or two-finger swipe) to look, WASD to walk ----
+   Dragging moves the sky with your hand, like natural scrolling on a trackpad or Street View. "Invert" flips it. */
 const keys = {};
-// look direction: the usual is "move right, look right". Some people expect the opposite, like natural scrolling
-// (dragging the sky itself). The choice is remembered on this device.
-let inv = false; try { inv = localStorage.getItem('aurora-walk-invert') === '1'; } catch (e) {}
-function setInv(v) { inv = v; controls.pointerSpeed = v ? -1 : 1; $('invBtn').setAttribute('aria-pressed', String(v)); try { localStorage.setItem('aurora-walk-invert', v ? '1' : '0'); } catch (e) {} }
+let inv = false; try { inv = localStorage.getItem('aurora-walk-look') === 'invert'; } catch (e) {}
+function setInv(v) { inv = v; $('invBtn').setAttribute('aria-pressed', String(v)); try { localStorage.setItem('aurora-walk-look', v ? 'invert' : 'grab'); } catch (e) {} }
 setInv(inv);
-$('invBtn').addEventListener('click', (e) => { e.stopPropagation(); setInv(!inv); });
-addEventListener('keydown', (e) => { if (e.code === 'KeyI') setInv(!inv); });
-// nothing happens until you press Start, so you never get pulled into first person by surprise
-const coarse = matchMedia('(pointer: coarse)').matches;
-if (coarse) { $('howDesk').hidden = true; $('howTouch').hidden = false; }
-function showStart(v) { $('start').hidden = !v; $('bar').hidden = v || coarse; }
-$('goBtn').addEventListener('click', () => { if (coarse) showStart(false); else controls.lock(); });
-controls.addEventListener('lock', () => showStart(false));
-controls.addEventListener('unlock', () => { showStart(true); for (const k in keys) keys[k] = false; });
+$('invBtn').addEventListener('click', () => setInv(!inv));
+function look(dx, dy, k) {          // dx, dy: how far the picture was dragged, in pixels
+  k = (inv ? -1 : 1) * k;
+  camera.rotation.y += dx * k;
+  camera.rotation.x = Math.max(-1.35, Math.min(1.45, camera.rotation.x + dy * k));
+}
+// the hint fades once you start moving, and the "?" button brings it back
+let hintT = 12;
+function hint(on) { $('hint').classList.toggle('on', on); hintT = on ? 12 : 0; }
+$('helpBtn').addEventListener('click', () => hint(!$('hint').classList.contains('on')));
 function toggleFs() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
 $('fsBtn').addEventListener('click', toggleFs);
-addEventListener('keydown', (e) => { if (e.code === 'KeyF') toggleFs(); });
-addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); });
+const typing = (e) => /INPUT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName);
+addEventListener('keydown', (e) => {
+  if (typing(e)) return;
+  keys[e.code] = true;
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.code === 'KeyF' && !e.repeat) toggleFs();
+});
 addEventListener('keyup', (e) => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+// two-finger swipe on a trackpad (or a mouse wheel) looks around too
+cv.addEventListener('wheel', (e) => { if (e.ctrlKey) return; e.preventDefault(); look(-e.deltaX, -e.deltaY, .0025); }, { passive: false });
+// mouse / trackpad drag looks; on a phone the left half walks and the right half looks
 const touch = { move: null, look: null, mv: [0, 0] };
 cv.addEventListener('pointerdown', (e) => {
-  if (e.pointerType !== 'touch' || !$('start').hidden) return;
+  cv.setPointerCapture(e.pointerId);
   const t = { id: e.pointerId, x: e.clientX, y: e.clientY };
-  if (e.clientX < innerWidth / 2) touch.move = t; else touch.look = t;
+  if (e.pointerType === 'touch' && e.clientX < innerWidth / 2) touch.move = t; else { touch.look = t; cv.classList.add('drag'); }
 });
 cv.addEventListener('pointermove', (e) => {
   if (touch.move && e.pointerId === touch.move.id) touch.mv = [(e.clientX - touch.move.x) / 60, (e.clientY - touch.move.y) / 60].map((v) => Math.max(-1, Math.min(1, v)));
   if (touch.look && e.pointerId === touch.look.id) {
-    const k = inv ? -.005 : .005;
-    camera.rotation.y -= (e.clientX - touch.look.x) * k;
-    camera.rotation.x = Math.max(-1.4, Math.min(1.4, camera.rotation.x - (e.clientY - touch.look.y) * k));
+    look(e.clientX - touch.look.x, e.clientY - touch.look.y, .004);
     touch.look.x = e.clientX; touch.look.y = e.clientY;
   }
 });
-const endTouch = (e) => { if (touch.move && e.pointerId === touch.move.id) { touch.move = null; touch.mv = [0, 0]; } if (touch.look && e.pointerId === touch.look.id) touch.look = null; };
+const endTouch = (e) => {
+  if (touch.move && e.pointerId === touch.move.id) { touch.move = null; touch.mv = [0, 0]; }
+  if (touch.look && e.pointerId === touch.look.id) { touch.look = null; cv.classList.remove('drag'); }
+};
 cv.addEventListener('pointerup', endTouch); cv.addEventListener('pointercancel', endTouch);
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3();
@@ -366,6 +353,7 @@ function frame(now) {
   if (test) dt = 0;
   if (!document.hidden) {
     walk(dt); auroraStep(dt);
+    if (hintT > 0) { const moving = keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || touch.move; hintT -= dt * (moving ? 3 : 1); if (hintT <= 0) hint(false); }
     sky.position.copy(camera.position);
     water.material.uniforms.uTime.value = S.time;
     renderer.render(scene, camera);
@@ -381,7 +369,7 @@ function frame(now) {
 }
 // you start a few steps from the water's edge, facing the lake and the aurora
 { let z = 0; while (lakeDist(0, z) > 5 && z > -300) z -= .5; camera.position.set(0, Math.max(height(0, z), .3) + 1.7, z); }
-if (test) { showStart(false); $('bar').hidden = true; const m = /[?&]sub=([\d.]+)/.exec(location.search); if (m) { S.sub = S.subA = +m[1]; } const v = /[?&]view=([-\d.]+)/.exec(location.search); if (v) camera.rotation.x = +v[1]; const p = /[?&]at=([-\d.]+),([-\d.]+)/.exec(location.search); if (p) camera.position.set(+p[1], 0, +p[2]); camera.position.y = Math.max(height(camera.position.x, camera.position.z), .3) + 1.7; }
+if (test) { hint(false); const m = /[?&]sub=([\d.]+)/.exec(location.search); if (m) { S.sub = S.subA = +m[1]; } const v = /[?&]view=([-\d.]+)/.exec(location.search); if (v) camera.rotation.x = +v[1]; const p = /[?&]at=([-\d.]+),([-\d.]+)/.exec(location.search); if (p) camera.position.set(+p[1], 0, +p[2]); camera.position.y = Math.max(height(camera.position.x, camera.position.z), .3) + 1.7; }
 requestAnimationFrame(frame);
 window.__world = { S, camera, scene };
 </script>
