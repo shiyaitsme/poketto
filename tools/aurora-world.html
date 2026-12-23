@@ -19,6 +19,10 @@
   .line .zh { display: block; font-size: clamp(17px, 2.3vw, 26px); letter-spacing: .14em; }
   .line .en { display: block; margin-top: .55em; font-size: clamp(14px, 1.7vw, 20px); font-style: italic; letter-spacing: .04em; color: var(--dim); }
   .line .hint { display: block; margin-top: 1.1em; font-size: clamp(12px, 1.3vw, 15px); letter-spacing: .12em; color: var(--dim); opacity: .8; }
+  .tools { position: absolute; top: 14px; right: 16px; opacity: .5; transition: opacity .4s; }
+  .tools:hover { opacity: 1; }
+  .tools button { font: inherit; font-size: 13px; letter-spacing: .08em; color: var(--fg); background: none; border: 0; padding: 8px 10px; cursor: pointer; }
+  .tools button[aria-pressed="true"] { color: #f3b6e6; }
   .fallback { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; }
   .fallback[hidden] { display: none; }
 </style>
@@ -26,8 +30,9 @@
 <body>
 <canvas id="world" tabindex="0" aria-label="A walkable snowy lakeshore under the aurora. 可以走动的雪地湖岸，头顶是极光。"></canvas>
 <p class="mark"><b>在地球另一端，和极光共振</b> · 漫步 Walk</p>
+<div class="tools"><button type="button" id="invBtn" aria-pressed="false" title="Drag the view the other way, like natural scrolling 视角方向反过来，像触控板的自然滚动">视角反转 Invert</button></div>
 <p class="line on" id="lineA"><span class="zh">走到湖边，抬头看。</span><span class="en">Walk to the lake. Look up.</span>
-  <span class="hint">点一下进入 · WASD 走动，鼠标环顾 · 按住空格积蓄，松开 · Esc 退出</span>
+  <span class="hint">点一下进入 · WASD 走动，鼠标环顾 · 按住空格积蓄，松开 · Esc 退出 · 方向反了按 I 或右上角「视角反转」</span>
   <span class="hint">手机：左半屏拖动走路，右半屏拖动环顾</span></p>
 <p class="line" id="lineC"><span class="zh">地球另一端，有人松开了手。</span><span class="en">Somewhere on the other side of the Earth, someone let go.</span></p>
 <div class="fallback" id="fallback" hidden><p>这个浏览器打不开 WebGL2，看不到极光。<br><i>WebGL2 is not available in this browser.</i></p></div>
@@ -127,21 +132,45 @@ scene.add(terrainMesh(11000, 360, (x, z) => (Math.abs(x) < 780 && Math.abs(z) < 
 
 // forest: dark spruces in clumps, none in the lake and none right where you start
 {
-  const cone = (r, h, y) => new THREE.ConeGeometry(r, h, 7, 1).translate(0, y, 0);
-  const parts = [cone(1.7, 3.2, 2.2), cone(1.3, 2.8, 3.8), cone(.9, 2.4, 5.2), cone(.5, 2, 6.4), new THREE.CylinderGeometry(.18, .22, 1.4, 5).translate(0, .7, 0)];
-  const merged = mergeGeoms(parts);
-  const N = test ? 900 : 1600, m = new THREE.InstancedMesh(merged, new THREE.MeshLambertMaterial({ color: 0x0b0d14 }), N);
-  const o = new THREE.Object3D(); let k = 0, tries = 0;
-  while (k < N && tries++ < 40000) {
-    const x = (hash(tries, 1.7) - .5) * 1500, z = (hash(tries, 9.3) - .5) * 1500;
-    if (Math.hypot(x, z) < 22 || lakeDist(x, z) < 8) continue;
-    const band = Math.abs(lakeDist(x, z) - 45) < 35 ? .7 : 0;                     // a ring of trees along the shore
-    if (fbm(x * .008 + 11, z * .008) + band < .72) continue;
-    const s = .7 + .9 * hash(tries, 4.1);
-    o.position.set(x, height(x, z) - .2, z); o.scale.set(s * (.8 + .3 * hash(tries, 2)), s * (1 + .5 * hash(tries, 3)), s);
-    o.rotation.y = hash(tries, 5) * 6.28; o.updateMatrix(); m.setMatrixAt(k++, o.matrix);
+  // three kinds of tree, so the skyline isn't one shape copied: slim spruce, broad fir, and a bare snag
+  const cone = (r, h, y, seg = 7) => new THREE.ConeGeometry(r, h, seg, 1).translate(0, y, 0);
+  const trunk = (r, h) => new THREE.CylinderGeometry(r * .8, r, h, 5).translate(0, h / 2, 0);
+  const spruce = []; for (let i = 0; i < 7; i++) { const f = i / 6; spruce.push(cone(1.25 * (1 - f * .8) + .15, 2.2 - f * .6, 1.6 + i * 1.25, 6)); } spruce.push(trunk(.16, 1.8));
+  const fir = [cone(2.3, 3.4, 2.4, 8), cone(1.9, 3.2, 4.2, 8), cone(1.4, 2.8, 5.8, 7), cone(.8, 2.4, 7.2, 6), trunk(.24, 1.6)];
+  const snag = [trunk(.12, 7.5), cone(.55, 1.4, 6.6, 5), cone(.75, 1.2, 4.8, 5).translate(.25, 0, 0), cone(.6, 1, 3.4, 5).translate(-.2, 0, .1)];
+  const kinds = [mergeGeoms(spruce), mergeGeoms(fir), mergeGeoms(snag)], share = [.62, .3, .08];
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const N = test ? 1400 : 2600, meshes = kinds.map((g) => { const m = new THREE.InstancedMesh(g, mat, N); m.count = 0; return m; });
+  const o = new THREE.Object3D(), c = new THREE.Color();
+  let seed = 1; const rnd = () => hash(seed++, 7.31);
+  const ok = (x, z) => Math.hypot(x, z) > 24 && lakeDist(x, z) > 6 && Math.hypot(x, z) < 760;
+  function plant(x, z, s) {
+    const r = rnd(), kind = r < share[0] ? 0 : r < share[0] + share[1] ? 1 : 2, m = meshes[kind];
+    if (m.count >= N) return;
+    o.position.set(x, height(x, z) - .3, z);
+    o.rotation.set((rnd() - .5) * .08, rnd() * 6.28, (rnd() - .5) * .08);          // trees never stand perfectly straight
+    o.scale.set(s * (.75 + .5 * rnd()), s * (.8 + .5 * rnd()), s * (.75 + .5 * rnd()));
+    o.updateMatrix(); m.setMatrixAt(m.count, o.matrix);
+    c.setRGB(.035, .045, .06).multiplyScalar(.7 + .6 * rnd()); m.setColorAt(m.count, c);
+    m.count++;
   }
-  m.count = k; scene.add(m);
+  // groves: each grove has a few old tall trees and many young ones around them; between groves there are clearings
+  for (let g = 0; g < 420; g++) {
+    const gx = (rnd() - .5) * 1500, gz = (rnd() - .5) * 1500;
+    if (!ok(gx, gz)) continue;
+    const shore = Math.exp(-Math.pow((lakeDist(gx, gz) - 30) / 40, 2));
+    const dens = fbm(gx * .006 + 11, gz * .006) - .45 + .35 * shore * fbm(gx * .02, gz * .02 + 4);
+    if (dens < 0) continue;
+    const n = 2 + Math.floor(rnd() * 14 * Math.min(1, dens * 3)), spread = 6 + rnd() * 22;
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * 6.28, d = spread * Math.sqrt(-Math.log(1 - rnd() * .95)) * .6;
+      const x = gx + Math.cos(a) * d, z = gz + Math.sin(a) * d;
+      if (!ok(x, z)) continue;
+      const age = Math.pow(rnd(), 1.8);                                                 // most trees are young
+      plant(x, z, .35 + 1.75 * (1 - age) * (1 - .4 * d / (spread + 1)));
+    }
+  }
+  meshes.forEach((m) => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; scene.add(m); });
 }
 function mergeGeoms(list) {
   const pos = [], nor = [], idx = []; let off = 0;
@@ -166,13 +195,27 @@ const water = new Reflector(new THREE.CircleGeometry(400, 96), {
     vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW;\n' +
       'void main(){ vUv = textureMatrix * vec4(position, 1.); vW = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: 'uniform sampler2D tDiffuse; uniform float uTime; varying vec4 vUv; varying vec3 vW;\n' +
-      'void main(){ vec2 p = vW.xz;\n' +
-      '  vec2 rip = vec2(sin(p.x * .21 + uTime * .7) + sin(p.y * .37 - uTime * .5 + p.x * .1), sin(p.y * .19 + uTime * .6) + sin(p.x * .31 + uTime * .4));\n' +
+      // waves: a handful of travelling ripples plus slow gusts, so some patches of the lake are calm and some shiver
+      'float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' +
+      'float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }\n' +
+      'vec2 grad(vec2 p, float t){ vec2 g = vec2(0.);\n' +
+      '  for (int i = 0; i < 7; i++) { float fi = float(i); float ang = fi * 2.399 + .4; vec2 d = vec2(cos(ang), sin(ang));\n' +
+      '    float k = 6.2832 / (5.5 * pow(.68, fi)); float w = sqrt(9.8 * k); float a = .07 * pow(.62, fi);\n' +
+      '    g += d * (a * k * cos(dot(d, p) * k - w * t * .6 + fi * 1.7)); }\n' +
+      '  float e = .4; vec2 q = p * 1.3 + vec2(t * .5, t * .3);\n' +
+      '  g += .25 * vec2(vn(q + vec2(e, 0.)) - vn(q - vec2(e, 0.)), vn(q + vec2(0., e)) - vn(q - vec2(0., e))) / (2. * e);\n' +
+      '  return g; }\n' +
+      'void main(){ vec2 p = vW.xz; float t = uTime;\n' +
       '  float dist = length(vW - cameraPosition);\n' +
-      '  vec4 uv = vUv; uv.xy += rip * .0016 * uv.w * clamp(60. / dist, .15, 1.);\n' +
+      '  float gust = .35 + .9 * smoothstep(.3, .75, vn(p * .012 + vec2(t * .02, -t * .015)));   // wind patches drift across the lake\n' +
+      '  vec2 g = grad(p, t) * gust * mix(1., .35, smoothstep(30., 260., dist));\n' +
+      '  vec3 n = normalize(vec3(-g.x, 1., -g.y));\n' +
+      '  vec3 v = normalize(cameraPosition - vW);\n' +
+      '  vec4 uv = vUv; uv.x += n.x * .12 * uv.w; uv.y += n.z * .30 * uv.w;   // reflections stretch into vertical streaks, as on real water\n' +
       '  vec3 c = texture2DProj(tDiffuse, uv).rgb;\n' +
-      '  vec3 v = normalize(cameraPosition - vW); float F = .25 + .75 * pow(1. - max(v.y, 0.), 4.);   // looking straight down you see more of the dark water\n' +
-      '  gl_FragColor = vec4(mix(vec3(.004, .006, .012), c, F), 1.);\n' +
+      '  float F = .30 + .70 * pow(1. - max(dot(v, n), 0.), 4.);   // tilted wave faces catch more sky\n' +
+      '  vec3 body = vec3(.004, .006, .012) * (1. + 2. * max(n.y - .98, 0.));\n' +
+      '  gl_FragColor = vec4(mix(body, c, clamp(F, 0., 1.)), 1.);\n' +
       '  #include <tonemapping_fragment>\n  #include <colorspace_fragment>\n}'
   }
 });
@@ -190,6 +233,13 @@ const glowCol = new THREE.Color(), nightCol = new THREE.Color(.10, .10, .17), au
 /* ---- walking: pointer lock + WASD on a computer, two thumbs on a phone ---- */
 const controls = new PointerLockControls(camera, document.body);
 const keys = {};
+// look direction: the usual is "move right, look right". Some people expect the opposite, like natural scrolling
+// (dragging the sky itself). The choice is remembered on this device.
+let inv = false; try { inv = localStorage.getItem('aurora-walk-invert') === '1'; } catch (e) {}
+function setInv(v) { inv = v; controls.pointerSpeed = v ? -1 : 1; $('invBtn').setAttribute('aria-pressed', String(v)); try { localStorage.setItem('aurora-walk-invert', v ? '1' : '0'); } catch (e) {} }
+setInv(inv);
+$('invBtn').addEventListener('click', (e) => { e.stopPropagation(); setInv(!inv); });
+addEventListener('keydown', (e) => { if (e.code === 'KeyI') setInv(!inv); });
 cv.addEventListener('click', () => { if (!matchMedia('(pointer: coarse)').matches) controls.lock(); });
 controls.addEventListener('lock', () => $('lineA').classList.remove('on'));
 addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); });
@@ -204,8 +254,9 @@ cv.addEventListener('pointerdown', (e) => {
 cv.addEventListener('pointermove', (e) => {
   if (touch.move && e.pointerId === touch.move.id) touch.mv = [(e.clientX - touch.move.x) / 60, (e.clientY - touch.move.y) / 60].map((v) => Math.max(-1, Math.min(1, v)));
   if (touch.look && e.pointerId === touch.look.id) {
-    camera.rotation.y -= (e.clientX - touch.look.x) * .005;
-    camera.rotation.x = Math.max(-1.4, Math.min(1.4, camera.rotation.x - (e.clientY - touch.look.y) * .005));
+    const k = inv ? -.005 : .005;
+    camera.rotation.y -= (e.clientX - touch.look.x) * k;
+    camera.rotation.x = Math.max(-1.4, Math.min(1.4, camera.rotation.x - (e.clientY - touch.look.y) * k));
     touch.look.x = e.clientX; touch.look.y = e.clientY;
   }
 });
