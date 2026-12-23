@@ -90,6 +90,49 @@
   ['R', 'uMag', 'T', 'uTm', 'uYaw', 'uPitch', 'uTan', 'uPeak', 'uAct', 'uEye', 'uListen', 'uPulse', 'uPal', 'uGround', 'uCore', 'uCoreX', 'uGrain', 'uHold', 'uGrip', 'uSway', 'uSub']
     .forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
 
+  /* ---- long-exposure trails, translated from the TouchDesigner network (trail_feedback → trail_decay → trail_drift → trail_mix) ----
+     Each frame keeps a fading, slightly rising, softly blurred copy of the last one, and takes the brighter of the two (maximum),
+     like a long exposure of a real aurora. Quiet most of the time; during a substorm the trails stretch across the sky.
+     Values are the ones tuned by hand in TD (per frame at 60 fps); here they are scaled by dt so any frame rate looks the same. */
+  var TRAIL = { base: .73, boost: .3, max: .98, drift: .001, blur: 1.5, floor: .003 };   // floor: a tiny extra fade so film grain can't pile up into a grey haze
+  function prog(fs) {
+    var p = gl.createProgram();
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+    gl.bindAttribLocation(p, loc, 'a'); gl.linkProgram(p);
+    return gl.getProgramParameter(p, gl.LINK_STATUS) ? p : null;
+  }
+  var trP = prog('#version 300 es\nprecision highp float;\nout vec4 o;\nuniform sampler2D uCur, uPrev;\nuniform vec2 R;\nuniform float uK, uDrift, uBlur, uFloor;\n' +
+    'void main(){ vec2 uv = gl_FragCoord.xy / R, p = uv - vec2(0., uDrift), e = uBlur / R;\n' +
+    '  vec3 prev = .4 * texture(uPrev, p).rgb + .15 * (texture(uPrev, p + vec2(e.x, 0.)).rgb + texture(uPrev, p - vec2(e.x, 0.)).rgb\n' +
+    '            + texture(uPrev, p + vec2(0., e.y)).rgb + texture(uPrev, p - vec2(0., e.y)).rgb);\n' +
+    '  o = vec4(max(texture(uCur, uv).rgb, max(prev * uK - uFloor, 0.)), 1.); }');
+  var blP = prog('#version 300 es\nprecision highp float;\nout vec4 o;\nuniform sampler2D uT;\nvoid main(){ o = vec4(texelFetch(uT, ivec2(gl_FragCoord.xy), 0).rgb, 1.); }');
+  var TU = trP && { cur: gl.getUniformLocation(trP, 'uCur'), prev: gl.getUniformLocation(trP, 'uPrev'), R: gl.getUniformLocation(trP, 'R'),
+                    k: gl.getUniformLocation(trP, 'uK'), drift: gl.getUniformLocation(trP, 'uDrift'), blur: gl.getUniformLocation(trP, 'uBlur'), floor: gl.getUniformLocation(trP, 'uFloor') };
+  // 16-bit float targets, as in TD: 8-bit would leave faint ghosts that never fully fade
+  var f16 = !!gl.getExtension('EXT_color_buffer_float');
+  var RT = { w: 0, h: 0, t: [] };
+  function target() {
+    var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    if (f16) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, RT.w, RT.h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, RT.w, RT.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    var fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    return { tex: t, fb: fb };
+  }
+  function targets(w, h) {
+    if (RT.w === w && RT.h === h) return true;
+    RT.t.forEach(function (x) { gl.deleteTexture(x.tex); gl.deleteFramebuffer(x.fb); });
+    RT.w = w; RT.h = h; RT.t = [target(), target(), target()];       // [current frame, trail A, trail B]
+    var ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return ok;
+  }
+  var trailOn = !!(trP && blP) && !/[?&]notrail\b/.test(location.search);
+
   /* ---- scene state ---- */
   var CAM = { yaw: 0, pitch: .34, fov: 1.3 };
   var PEAK = 130;                       // km, typical 3 keV electrons; a substorm brings harder electrons and a lower, pinker edge
@@ -496,7 +539,26 @@
     gl.uniform1f(U.uListen, S.listen); gl.uniform1f(U.uPulse, envL);
     gl.uniform1i(U.uPal, 0); gl.uniform1i(U.uGround, 2);
     gl.uniform1f(U.uCore, Math.pow(S.life, 1.3) * (1 + .25 * S.grip) * (1 + .3 * pulse) * (1 + .35 * sub)); gl.uniform1f(U.uCoreX, S.coreX); gl.uniform1f(U.uGrain, .05);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (trailOn && !targets(cv.width, cv.height)) trailOn = false;
+    if (!trailOn) { gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    else {
+      var cur = RT.t[0], prev = RT.t[1], next = RT.t[2];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, cur.fb); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      // trail_decay: opacity = base + boost * substorm, capped at 0.98, applied once per 60 fps frame
+      var keep = Math.min(TRAIL.max, TRAIL.base + TRAIL.boost * sub), n = dt * 60;
+      gl.useProgram(trP); gl.bindFramebuffer(gl.FRAMEBUFFER, next.fb);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cur.tex);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, prev.tex);
+      gl.uniform1i(TU.cur, 0); gl.uniform1i(TU.prev, 1); gl.uniform2f(TU.R, cv.width, cv.height);
+      gl.uniform1f(TU.k, n > 0 ? Math.pow(keep, n) : 1); gl.uniform1f(TU.drift, TRAIL.drift * n);
+      gl.uniform1f(TU.floor, TRAIL.floor * n); gl.uniform1f(TU.blur, n > 0 ? TRAIL.blur * S.scale : 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.useProgram(blP); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, next.tex);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      RT.t[1] = next; RT.t[2] = prev;
+      gl.useProgram(pr);
+    }
     drawOverlay(W, H, d);
     if (dbg) dbg.textContent = 'life ' + S.life.toFixed(2) + '  grip ' + S.grip.toFixed(2) + '  hold ' + S.hold.toFixed(2) + '  sub ' + S.sub.toFixed(2) + '  chase ' + S.chase.toFixed(2) + '  speed ' + S.spd.toFixed(2) + '  sway ' + S.sway.toFixed(2) +
       '\nlisten ' + S.listen.toFixed(2) + (snd ? '  low ' + snd.lv[0].toFixed(2) + '  high ' + snd.lv[1].toFixed(2) : '') + '  pulse ' + envL.toFixed(2) + '  chirp ' + envH.toFixed(2) +
@@ -514,7 +576,7 @@
   }
   if (test) { S.scale = .5; var m = /[?&]life=([\d.]+)/.exec(location.search); if (m) S.life = +m[1]; tA = 3; }
   requestAnimationFrame(frame);
-  window.__aurora = S; window.__remoteSub = remoteSub; window.__res = RES; window.__cam = function () { return cam; }; window.__handPose = handPose; window.__camT = CAMT; window.__listen = function () { return snd ? { on: snd.on, loaded: !!snd.buf, lv: snd.lv.slice(), raw: (snd.raw || []).slice(), envL: envL, envH: envH } : null; };
+  window.__trail = TRAIL; window.__aurora = S; window.__remoteSub = remoteSub; window.__res = RES; window.__cam = function () { return cam; }; window.__handPose = handPose; window.__camT = CAMT; window.__listen = function () { return snd ? { on: snd.on, loaded: !!snd.buf, lv: snd.lv.slice(), raw: (snd.raw || []).slice(), envL: envL, envH: envH } : null; };
 })();
 </script>
 </body>
