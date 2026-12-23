@@ -74,7 +74,7 @@ setp(fade, opacity=0)
 #   drift  how far the old light rises each frame (fraction of the height; 0 = stays in place)
 tc = c.create(constantCHOP, 'trail_controls')
 tc.nodeX, tc.nodeY = 250, 560
-for i, (n, v) in enumerate((('base', .86), ('boost', .10), ('drift', .0006))):
+for i, (n, v) in enumerate((('base', .73), ('boost', .30), ('drift', .001))):
     setattr(tc.par, 'const%dname' % i, n)
     setattr(tc.par, 'const%dvalue' % i, v)
 fb = c.create(feedbackTOP, 'trail_feedback')
@@ -86,16 +86,21 @@ tdecay.inputConnectors[0].connect(fb)
 tdrift = c.create(transformTOP, 'trail_drift')
 tdrift.nodeX, tdrift.nodeY = 550, 50
 tdrift.inputConnectors[0].connect(tdecay)
+# trail_blur: softens the old light a little every frame, so long trails spread into mist (2026-12-23)
+tblur = c.create(blurTOP, 'trail_blur')
+tblur.nodeX, tblur.nodeY = 700, 50
+tblur.inputConnectors[0].connect(tdrift)
+setp(tblur, size=1)
 tmix = c.create(compositeTOP, 'trail_mix')
 tmix.nodeX, tmix.nodeY = 400, 200
 tmix.inputConnectors[0].connect(g)
-tmix.inputConnectors[1].connect(tdrift)
+tmix.inputConnectors[1].connect(tblur)
 setp(tmix, operand='maximum')
 tout = c.create(nullTOP, 'trail_out')
 tout.nodeX, tout.nodeY = 550, 200
 tout.inputConnectors[0].connect(tmix)
 setp(fb, top=tout.name)
-for o in (fb, tdecay, tdrift, tmix, tout):
+for o in (fb, tdecay, tdrift, tblur, tmix, tout):
     setp(o, format='rgba16float')     # 8-bit would leave faint ghosts that never fully fade
 
 comp = c.create(overTOP, 'over1')
