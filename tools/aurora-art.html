@@ -39,6 +39,13 @@
   .tools button { font: inherit; font-size: 13px; letter-spacing: .08em; color: var(--fg); background: none; border: 0; padding: 8px 10px; cursor: pointer; }
   .tools button:hover { text-decoration: underline; text-underline-offset: 4px; }
   .tools button:focus-visible, #art:focus-visible { outline: 1px solid #f3b6e6; outline-offset: 2px; }
+  .modes { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px; border-radius: 999px; z-index: 2;
+    background: rgba(10,8,20,.45); border: 1px solid rgba(233,230,242,.18); backdrop-filter: blur(6px); }
+  .modes a { color: var(--dim); text-decoration: none; font-size: 13px; letter-spacing: .1em; padding: 6px 14px; border-radius: 999px; }
+  .modes a[aria-current="page"] { color: var(--fg); background: rgba(233,230,242,.14); }
+  .modes a:hover { color: var(--fg); }
+  @media (min-width: 861px) { .mark { max-width: calc(50% - 150px); } }
+  @media (max-width: 860px) { .modes { top: auto; bottom: 40px; } }
   @media (prefers-reduced-motion: reduce) { .line { transition-duration: .01s; } }
 </style>
 </head>
@@ -49,6 +56,7 @@
 <div class="fallback" id="fallback" hidden><p>这个浏览器打不开 WebGL2，看不到极光。<br><i>WebGL2 is not available in this browser.</i></p></div>
 
 <p class="mark"><b>在地球另一端，和极光共振</b> <span>Resonating with the aurora, from the other end of the Earth</span></p>
+<nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html">漫步 Walk</a><a href="/tools/aurora-art.html" aria-current="page">共振 Resonate</a></nav>
 <div class="tools" role="group" aria-label="Controls 控制">
   <button type="button" id="camBtn" aria-pressed="false" title="Use your hand to hold the light 用手握住极光">镜头 Camera</button>
   <button type="button" id="lisBtn" aria-pressed="false" title="Listen to Earth's chorus 聆听地球的合唱">聆听 Listen</button>

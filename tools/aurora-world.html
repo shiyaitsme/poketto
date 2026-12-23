@@ -19,8 +19,23 @@
   .line .zh { display: block; font-size: clamp(17px, 2.3vw, 26px); letter-spacing: .14em; }
   .line .en { display: block; margin-top: .55em; font-size: clamp(14px, 1.7vw, 20px); font-style: italic; letter-spacing: .04em; color: var(--dim); }
   .line .hint { display: block; margin-top: 1.1em; font-size: clamp(12px, 1.3vw, 15px); letter-spacing: .12em; color: var(--dim); opacity: .8; }
-  .tools { position: absolute; top: 14px; right: 16px; opacity: .5; transition: opacity .4s; }
-  .tools:hover { opacity: 1; }
+  .tools { position: absolute; top: 14px; right: 16px; display: flex; gap: 2px; opacity: .85; }
+  .modes { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px; border-radius: 999px;
+    background: rgba(10,8,20,.45); border: 1px solid rgba(233,230,242,.18); backdrop-filter: blur(6px); }
+  .modes a { color: var(--dim); text-decoration: none; font-size: 13px; letter-spacing: .1em; padding: 6px 14px; border-radius: 999px; }
+  .modes a[aria-current="page"] { color: var(--fg); background: rgba(233,230,242,.14); }
+  .modes a:hover { color: var(--fg); }
+  .start { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; background: rgba(5,4,11,.45); transition: opacity .6s; }
+  .start[hidden] { display: none; }
+  .start .card { max-width: 520px; line-height: 1.7; }
+  .start h1 { margin: 0 0 .3em; font-weight: 500; font-size: clamp(22px, 3vw, 32px); letter-spacing: .16em; }
+  .start .en { margin: 0 0 1.4em; font-style: italic; color: var(--dim); }
+  .start ul { list-style: none; margin: 0 0 1.6em; padding: 0; font-size: 15px; letter-spacing: .06em; color: var(--fg); }
+  .start li span { color: var(--dim); }
+  .start button { font: inherit; font-size: 16px; letter-spacing: .14em; color: #05040b; background: #e9e6f2; border: 0; border-radius: 999px; padding: 10px 28px; cursor: pointer; }
+  .start button:hover { background: #f3b6e6; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 12px; letter-spacing: .1em; color: var(--dim); pointer-events: none; }
+  .bar[hidden] { display: none; }
   .tools button { font: inherit; font-size: 13px; letter-spacing: .08em; color: var(--fg); background: none; border: 0; padding: 8px 10px; cursor: pointer; }
   .tools button[aria-pressed="true"] { color: #f3b6e6; }
   .fallback { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; }
@@ -30,10 +45,24 @@
 <body>
 <canvas id="world" tabindex="0" aria-label="A walkable snowy lakeshore under the aurora. 可以走动的雪地湖岸，头顶是极光。"></canvas>
 <p class="mark"><b>在地球另一端，和极光共振</b> · 漫步 Walk</p>
-<div class="tools"><button type="button" id="invBtn" aria-pressed="false" title="Drag the view the other way, like natural scrolling 视角方向反过来，像触控板的自然滚动">视角反转 Invert</button></div>
-<p class="line on" id="lineA"><span class="zh">走到湖边，抬头看。</span><span class="en">Walk to the lake. Look up.</span>
-  <span class="hint">点一下进入 · WASD 走动，鼠标环顾 · 按住空格积蓄，松开 · Esc 退出 · 方向反了按 I 或右上角「视角反转」</span>
-  <span class="hint">手机：左半屏拖动走路，右半屏拖动环顾</span></p>
+<nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html" aria-current="page">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a></nav>
+<div class="tools"><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button><button type="button" id="invBtn" aria-pressed="false" title="Drag the view the other way, like natural scrolling 视角方向反过来，像触控板的自然滚动">视角反转 Invert</button></div>
+<div class="start" id="start"><div class="card">
+  <h1>漫步模式</h1><p class="en">Walk mode · 第一人称走在湖边，抬头看极光</p>
+  <ul id="howDesk">
+    <li>W A S D <span>走路（Shift 快走）</span></li>
+    <li>触控板 / 鼠标 <span>环顾四周，方向反了按 I</span></li>
+    <li>按住空格，再松开 <span>积蓄能量，引发一次亚暴</span></li>
+    <li>Esc <span>停下来，回到这个说明</span></li>
+  </ul>
+  <ul id="howTouch" hidden>
+    <li>左半屏拖动 <span>走路</span></li>
+    <li>右半屏拖动 <span>环顾四周</span></li>
+  </ul>
+  <button type="button" id="goBtn">开始漫步 Start</button>
+  <p class="en" style="margin:1.2em 0 0">想用手和极光互动，切到上方的「共振」模式</p>
+</div></div>
+<p class="bar" id="bar" hidden>WASD 走 · 触控板环顾 · 空格 积蓄/松开 · I 反转 · F 全屏 · Esc 暂停</p>
 <p class="line" id="lineC"><span class="zh">地球另一端，有人松开了手。</span><span class="en">Somewhere on the other side of the Earth, someone let go.</span></p>
 <div class="fallback" id="fallback" hidden><p>这个浏览器打不开 WebGL2，看不到极光。<br><i>WebGL2 is not available in this browser.</i></p></div>
 
@@ -240,14 +269,21 @@ function setInv(v) { inv = v; controls.pointerSpeed = v ? -1 : 1; $('invBtn').se
 setInv(inv);
 $('invBtn').addEventListener('click', (e) => { e.stopPropagation(); setInv(!inv); });
 addEventListener('keydown', (e) => { if (e.code === 'KeyI') setInv(!inv); });
-cv.addEventListener('click', () => { if (!matchMedia('(pointer: coarse)').matches) controls.lock(); });
-controls.addEventListener('lock', () => $('lineA').classList.remove('on'));
+// nothing happens until you press Start, so you never get pulled into first person by surprise
+const coarse = matchMedia('(pointer: coarse)').matches;
+if (coarse) { $('howDesk').hidden = true; $('howTouch').hidden = false; }
+function showStart(v) { $('start').hidden = !v; $('bar').hidden = v || coarse; }
+$('goBtn').addEventListener('click', () => { if (coarse) showStart(false); else controls.lock(); });
+controls.addEventListener('lock', () => showStart(false));
+controls.addEventListener('unlock', () => { showStart(true); for (const k in keys) keys[k] = false; });
+function toggleFs() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
+$('fsBtn').addEventListener('click', toggleFs);
+addEventListener('keydown', (e) => { if (e.code === 'KeyF') toggleFs(); });
 addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 const touch = { move: null, look: null, mv: [0, 0] };
 cv.addEventListener('pointerdown', (e) => {
-  if (e.pointerType !== 'touch') return;
-  $('lineA').classList.remove('on');
+  if (e.pointerType !== 'touch' || !$('start').hidden) return;
   const t = { id: e.pointerId, x: e.clientX, y: e.clientY };
   if (e.clientX < innerWidth / 2) touch.move = t; else touch.look = t;
 });
@@ -318,7 +354,7 @@ function resConnect() {
 }
 function resRetry() { clearTimeout(RES.timer); RES.timer = setTimeout(resConnect, Math.min(30000, 2000 * Math.pow(2, RES.tries++))); }
 function resSend(s) { const ws = RES.ws; if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'sub', s: Math.round(s * 100) / 100 })); }
-function remoteSub(s) { if (!(s >= 0 && s <= 1) || document.hidden) return; S.subA = Math.max(S.subA, .85 * s); S.remoteT = 7; $('lineA').classList.remove('on'); }
+function remoteSub(s) { if (!(s >= 0 && s <= 1) || document.hidden) return; S.subA = Math.max(S.subA, .85 * s); S.remoteT = 7; }
 resConnect();
 
 /* ---- loop, with adaptive resolution: the sky shader is heavy ---- */
@@ -345,7 +381,7 @@ function frame(now) {
 }
 // you start a few steps from the water's edge, facing the lake and the aurora
 { let z = 0; while (lakeDist(0, z) > 5 && z > -300) z -= .5; camera.position.set(0, Math.max(height(0, z), .3) + 1.7, z); }
-if (test) { $('lineA').classList.remove('on'); const m = /[?&]sub=([\d.]+)/.exec(location.search); if (m) { S.sub = S.subA = +m[1]; } const v = /[?&]view=([-\d.]+)/.exec(location.search); if (v) camera.rotation.x = +v[1]; const p = /[?&]at=([-\d.]+),([-\d.]+)/.exec(location.search); if (p) camera.position.set(+p[1], 0, +p[2]); camera.position.y = Math.max(height(camera.position.x, camera.position.z), .3) + 1.7; }
+if (test) { showStart(false); $('bar').hidden = true; const m = /[?&]sub=([\d.]+)/.exec(location.search); if (m) { S.sub = S.subA = +m[1]; } const v = /[?&]view=([-\d.]+)/.exec(location.search); if (v) camera.rotation.x = +v[1]; const p = /[?&]at=([-\d.]+),([-\d.]+)/.exec(location.search); if (p) camera.position.set(+p[1], 0, +p[2]); camera.position.y = Math.max(height(camera.position.x, camera.position.z), .3) + 1.7; }
 requestAnimationFrame(frame);
 window.__world = { S, camera, scene };
 </script>
