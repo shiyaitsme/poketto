@@ -367,7 +367,7 @@ function step(fast) {
   const c = SND.ctx; if (!c || !SND.buf || !SND.on || c.state !== 'running') return;
   let k; do { k = Math.floor(Math.random() * 5); } while (k === SND.last); SND.last = k;
   const src = c.createBufferSource(), g = c.createGain();
-  src.buffer = SND.buf; src.playbackRate.value = (fast ? 1.04 : 1) * (.97 + .06 * Math.random());
+  src.buffer = SND.buf; src.playbackRate.value = .98 + .04 * Math.random();   // close to the recording's own speed
   g.gain.value = (fast ? .5 : .42) * (.8 + .4 * Math.random());
   SND.left = !SND.left;
   if (c.createStereoPanner) { const pn = c.createStereoPanner(); pn.pan.value = SND.left ? -.15 : .15; src.connect(g).connect(pn).connect(c.destination); }
@@ -386,7 +386,7 @@ function walk(dt) {
   if (lakeDist(nx, nz) > 2 && Math.hypot(nx, nz) < 680) {   // the shore and the edge of the world stop you
     const fast = speed > 6 * dt;
     SND.dist += Math.hypot(nx - camera.position.x, nz - camera.position.z);
-    if (SND.dist > (fast ? 1.25 : .85)) { SND.dist = 0; step(fast); }
+    if (SND.dist > (fast ? 2.6 : 2.1)) { SND.dist = 0; step(fast); }   // about 1.9 steps a second walking (4 m/s), 3.5 running
     camera.position.x = nx; camera.position.z = nz;
   }
   const gy = Math.max(height(camera.position.x, camera.position.z), .3) + 1.7;
