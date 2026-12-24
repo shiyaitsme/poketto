@@ -32,6 +32,8 @@
   .tools { position: absolute; top: 14px; right: 16px; display: flex; gap: 2px; opacity: .85; }
   .tools button { font: inherit; font-size: 13px; letter-spacing: .08em; color: var(--fg); background: none; border: 0; padding: 8px 10px; cursor: pointer; }
   .tools button[aria-pressed="true"] { color: #f3b6e6; }
+  .credit { position: absolute; right: 14px; bottom: 10px; margin: 0; font-size: 10px; letter-spacing: .05em; color: var(--fg); opacity: .35; }
+  .credit a { color: inherit; }
   .fallback { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; }
   .fallback[hidden] { display: none; }
 </style>
@@ -40,9 +42,10 @@
 <canvas id="world" tabindex="0" aria-label="A walkable snowy lakeshore under the aurora. 可以走动的雪地湖岸，头顶是极光。"></canvas>
 <p class="mark"><b>在地球另一端，和极光共振</b> · 漫步 Walk</p>
 <nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html" aria-current="page">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a></nav>
-<div class="tools"><button type="button" id="palBtn" title="Switch the aurora colours 切换极光颜色 (C)">颜色 粉紫</button><button type="button" id="helpBtn" title="How to move 怎么操作">操作 ?</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button><button type="button" id="invBtn" aria-pressed="false" title="Turn the other way when you drag 拖动方向反过来">视角反转 Invert</button></div>
+<div class="tools"><button type="button" id="palBtn" title="Switch the aurora colours 切换极光颜色 (C)">颜色 粉紫</button><button type="button" id="sndBtn" aria-pressed="true" title="Footsteps in the snow 踩雪声 (M)">声音 开</button><button type="button" id="helpBtn" title="How to move 怎么操作">操作 ?</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button><button type="button" id="invBtn" aria-pressed="false" title="Turn the other way when you drag 拖动方向反过来">视角反转 Invert</button></div>
 <p class="hint on" id="hint">拖动或双指滑动 <span>环顾</span> · W A S D <span>走路</span> · 按住空格再松开 <span>引发亚暴</span></p>
 <p class="line" id="lineC"><span class="zh">地球另一端，有人松开了手。</span><span class="en">Somewhere on the other side of the Earth, someone let go.</span></p>
+<p class="credit">踩雪声 Footsteps: <a href="https://freesound.org/people/lbrutti/sounds/149328/" target="_blank" rel="noopener">lbrutti, Freesound</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, cut into single steps</p>
 <div class="fallback" id="fallback" hidden><p>这个浏览器打不开 WebGL2，看不到极光。<br><i>WebGL2 is not available in this browser.</i></p></div>
 
 <script type="importmap">{ "imports": { "three": "/assets/vendor/three/three.module.min.js" } }</script>
@@ -304,6 +307,8 @@ let hintT = 12;
 function hint(on) { $('hint').classList.toggle('on', on); hintT = on ? 12 : 0; }
 $('palBtn').textContent = '颜色 ' + PALS[PAL.b].name;
 $('palBtn').addEventListener('click', nextPal);
+$('sndBtn').addEventListener('click', () => setSnd(!SND.on));
+addEventListener('pointerdown', sndInit);
 $('helpBtn').addEventListener('click', () => hint(!$('hint').classList.contains('on')));
 function toggleFs() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
 $('fsBtn').addEventListener('click', toggleFs);
@@ -314,6 +319,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   if (e.code === 'KeyF' && !e.repeat) toggleFs();
   if (e.code === 'KeyC' && !e.repeat) nextPal();
+  if (e.code === 'KeyM' && !e.repeat) setSnd(!SND.on);
+  sndInit();
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -339,6 +346,35 @@ const endTouch = (e) => {
 };
 cv.addEventListener('pointerup', endTouch); cv.addEventListener('pointercancel', endTouch);
 
+/* ---- footsteps: a real recording of leather shoes on snow (lbrutti, Freesound #149328, CC BY 4.0),
+   cut into 8 single steps, 0.6 s apart, in assets/audio/snow-steps.mp3. Each step picks one at random,
+   with a slightly different speed and loudness, so no two steps in a row sound the same. ---- */
+const SND = { ctx: null, buf: null, on: true, dist: 0, last: -1, left: false, loading: false };
+try { SND.on = localStorage.getItem('aurora-walk-sound') !== 'off'; } catch (e) {}
+function sndInit() {           // browsers only allow sound after you touch the page, so this runs on the first key or click
+  if (!SND.on) return;
+  if (SND.ctx) { if (SND.ctx.state === 'suspended') SND.ctx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  SND.ctx = new AC(); SND.loading = true;
+  fetch('/assets/audio/snow-steps.mp3').then((r) => r.arrayBuffer()).then((a) => SND.ctx.decodeAudioData(a)).then((b) => { SND.buf = b; }).catch(() => {});
+}
+function setSnd(v) {
+  SND.on = v; $('sndBtn').textContent = v ? '声音 开' : '声音 关'; $('sndBtn').setAttribute('aria-pressed', String(v));
+  try { localStorage.setItem('aurora-walk-sound', v ? 'on' : 'off'); } catch (e) {}
+  if (v) sndInit(); else if (SND.ctx) SND.ctx.suspend();
+}
+function step(fast) {
+  const c = SND.ctx; if (!c || !SND.buf || !SND.on || c.state !== 'running') return;
+  let k; do { k = Math.floor(Math.random() * 8); } while (k === SND.last); SND.last = k;
+  const src = c.createBufferSource(), g = c.createGain();
+  src.buffer = SND.buf; src.playbackRate.value = (fast ? 1.08 : 1) * (.94 + .12 * Math.random());
+  g.gain.value = (fast ? .5 : .42) * (.8 + .4 * Math.random());
+  SND.left = !SND.left;
+  if (c.createStereoPanner) { const pn = c.createStereoPanner(); pn.pan.value = SND.left ? -.15 : .15; src.connect(g).connect(pn).connect(c.destination); }
+  else src.connect(g).connect(c.destination);
+  src.start(c.currentTime + .005, k * .6, .5);
+}
+setSnd(SND.on);
 const fwd = new THREE.Vector3(), right = new THREE.Vector3();
 function walk(dt) {
   let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - touch.mv[1];
@@ -348,6 +384,9 @@ function walk(dt) {
   camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); right.set(-fwd.z, 0, fwd.x);
   const nx = camera.position.x + (fwd.x * f + right.x * s) * speed, nz = camera.position.z + (fwd.z * f + right.z * s) * speed;
   if (lakeDist(nx, nz) > 2 && Math.hypot(nx, nz) < 680) {   // the shore and the edge of the world stop you
+    const fast = speed > 6 * dt;
+    SND.dist += Math.hypot(nx - camera.position.x, nz - camera.position.z);
+    if (SND.dist > (fast ? 1.25 : .85)) { SND.dist = 0; step(fast); }
     camera.position.x = nx; camera.position.z = nz;
   }
   const gy = Math.max(height(camera.position.x, camera.position.z), .3) + 1.7;
