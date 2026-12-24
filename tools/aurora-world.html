@@ -347,7 +347,7 @@ const endTouch = (e) => {
 cv.addEventListener('pointerup', endTouch); cv.addEventListener('pointercancel', endTouch);
 
 /* ---- footsteps: a real recording of leather shoes on snow (lbrutti, Freesound #149328, CC BY 4.0),
-   cut into 8 single steps, 0.6 s apart, in assets/audio/snow-steps.mp3. Each step picks one at random,
+   cut into 5 single steps (the parts where he talks are left out, and the low boom is filtered off), 0.6 s apart, in assets/audio/snow-steps.mp3. Each step picks one at random,
    with a slightly different speed and loudness, so no two steps in a row sound the same. ---- */
 const SND = { ctx: null, buf: null, on: true, dist: 0, last: -1, left: false, loading: false };
 try { SND.on = localStorage.getItem('aurora-walk-sound') !== 'off'; } catch (e) {}
@@ -365,14 +365,14 @@ function setSnd(v) {
 }
 function step(fast) {
   const c = SND.ctx; if (!c || !SND.buf || !SND.on || c.state !== 'running') return;
-  let k; do { k = Math.floor(Math.random() * 8); } while (k === SND.last); SND.last = k;
+  let k; do { k = Math.floor(Math.random() * 5); } while (k === SND.last); SND.last = k;
   const src = c.createBufferSource(), g = c.createGain();
-  src.buffer = SND.buf; src.playbackRate.value = (fast ? 1.08 : 1) * (.94 + .12 * Math.random());
+  src.buffer = SND.buf; src.playbackRate.value = (fast ? 1.04 : 1) * (.97 + .06 * Math.random());
   g.gain.value = (fast ? .5 : .42) * (.8 + .4 * Math.random());
   SND.left = !SND.left;
   if (c.createStereoPanner) { const pn = c.createStereoPanner(); pn.pan.value = SND.left ? -.15 : .15; src.connect(g).connect(pn).connect(c.destination); }
   else src.connect(g).connect(c.destination);
-  src.start(c.currentTime + .005, k * .6, .5);
+  src.start(c.currentTime + .005, k * .6, .45);
 }
 setSnd(SND.on);
 const fwd = new THREE.Vector3(), right = new THREE.Vector3();
