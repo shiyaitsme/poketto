@@ -29,11 +29,14 @@
   .hint.on { opacity: .85; }
   .hint span { color: var(--dim); }
   #world { cursor: grab; outline: none; } #world.drag { cursor: grabbing; }
-  .tools { position: absolute; top: 14px; right: 16px; display: flex; gap: 2px; opacity: .85; }
+  .tools { position: absolute; top: 14px; right: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0; opacity: .85; max-width: calc(50% - 150px); }
+  .tools > button { padding: 8px 8px; white-space: nowrap; }
   .tools button { font: inherit; font-size: 13px; letter-spacing: .08em; color: var(--fg); background: none; border: 0; padding: 8px 10px; cursor: pointer; }
   .tools button[aria-pressed="true"] { color: #f3b6e6; }
   .credit { position: absolute; right: 14px; bottom: 10px; margin: 0; font-size: 10px; letter-spacing: .05em; color: var(--fg); opacity: .35; }
   .credit a { color: inherit; }
+  .shutter { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .5s ease-out; }
+  .shutter.on { opacity: .35; transition: none; }
   .fallback { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; }
   .fallback[hidden] { display: none; }
 </style>
@@ -42,10 +45,11 @@
 <canvas id="world" tabindex="0" aria-label="A walkable snowy lakeshore under the aurora. 可以走动的雪地湖岸，头顶是极光。"></canvas>
 <p class="mark"><b>在地球另一端，和极光共振</b> · 漫步 Walk</p>
 <nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html" aria-current="page">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a></nav>
-<div class="tools"><button type="button" id="palBtn" title="Switch the aurora colours 切换极光颜色 (C)">颜色 粉紫</button><button type="button" id="sndBtn" aria-pressed="true" title="Footsteps in the snow 踩雪声 (M)">声音 开</button><button type="button" id="helpBtn" title="How to move 怎么操作">操作 ?</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button><button type="button" id="invBtn" aria-pressed="false" title="Turn the other way when you drag 拖动方向反过来">视角反转 Invert</button></div>
+<div class="tools"><button type="button" id="palBtn" title="Switch the aurora colours 切换极光颜色 (C)">颜色 粉紫</button><button type="button" id="sndBtn" aria-pressed="true" title="Footsteps in the snow 踩雪声 (M)">声音 开</button><button type="button" id="peakBtn" title="Climb the snow mountain to watch the aurora 登上雪山看极光 (T)">雪山 Summit</button><button type="button" id="filmBtn" title="Save this view as a clean picture, no text 保存纯画面 (P)">胶片 Film</button><button type="button" id="helpBtn" title="How to move 怎么操作">操作 ?</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button><button type="button" id="invBtn" aria-pressed="false" title="Turn the other way when you drag 拖动方向反过来">视角反转 Invert</button></div>
 <p class="hint on" id="hint">拖动或双指滑动 <span>环顾</span> · W A S D <span>走路</span> · 按住空格再松开 <span>引发亚暴</span></p>
 <p class="line" id="lineC"><span class="zh">地球另一端，有人松开了手。</span><span class="en">Somewhere on the other side of the Earth, someone let go.</span></p>
 <p class="credit">踩雪声 Footsteps: <a href="https://freesound.org/people/lbrutti/sounds/149328/" target="_blank" rel="noopener">lbrutti, Freesound</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, cut into single steps</p>
+<div class="shutter" id="shutter" aria-hidden="true"></div>
 <div class="fallback" id="fallback" hidden><p>这个浏览器打不开 WebGL2，看不到极光。<br><i>WebGL2 is not available in this browser.</i></p></div>
 
 <script type="importmap">{ "imports": { "three": "/assets/vendor/three/three.module.min.js" } }</script>
@@ -113,7 +117,8 @@ function height(x, z) {
   const ld = lakeDist(x, z);
   let h = 1.2 * fbm(x * .012, z * .012) + .35 * fbm(x * .06, z * .06, 3);        // soft snow drifts
   h += Math.max(0, -z - 420) * .02 * fbm(x * .004, z * .004);                     // the ground rises beyond the lake
-  const shore = THREE.MathUtils.smoothstep(ld, -10, 10);
+  // the bank slopes gently under the water, so the waterline is drawn by the lake shader's soft mask, not by a 5 m terrain edge
+  const shore = THREE.MathUtils.smoothstep(ld, -14, 8);
   return h * shore - 3.5 * (1 - shore) + .25;
 }
 function mountain(x, z) {      // far ring: rises from ~1.2 km, highest to the north behind the lake
@@ -140,41 +145,90 @@ function terrainMesh(size, seg, fn, snowy) {
   return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
 }
 const ground = terrainMesh(1600, 320, height, false); scene.add(ground);
-/* snow up close: wind-carved ripples (sastrugi) bend the light, and ice crystals glint as you move.
-   Both fade out with distance so far snow stays smooth and nothing shimmers. */
+// the lake's shape as a small texture (signed distance to the shore, 3 m a texel), so the water and the snow agree on a smooth waterline
+const LAKE_TEX = 256, LAKE_SPAN = 800;
+const lakeTex = (() => {
+  const a = new Uint8Array(LAKE_TEX * LAKE_TEX);
+  for (let j = 0; j < LAKE_TEX; j++) for (let i = 0; i < LAKE_TEX; i++) {
+    const x = LAKE.x + ((i + .5) / LAKE_TEX - .5) * LAKE_SPAN, z = LAKE.z + ((j + .5) / LAKE_TEX - .5) * LAKE_SPAN;
+    a[j * LAKE_TEX + i] = Math.round(THREE.MathUtils.clamp((lakeDist(x, z) + 20) / 40, 0, 1) * 255);
+  }
+  const t = new THREE.DataTexture(a, LAKE_TEX, LAKE_TEX, THREE.RedFormat, THREE.UnsignedByteType);
+  t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+})();
+const LAKE_GLSL = `uniform sampler2D tLake; uniform vec3 uLake;
+float lakeD(vec2 w){ vec2 uv = (w - uLake.xy) / uLake.z + .5;
+  if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.)))) return 20.;
+  return texture2D(tLake, uv).r * 40. - 20.; }
+`;
+const lakeU = { tLake: { value: lakeTex }, uLake: { value: new THREE.Vector3(LAKE.x, LAKE.z, LAKE_SPAN) } };
+/* snow: the surface is never one even sheet. Close up it is grainy (crystals and tiny pits, several sizes mixed),
+   wind leaves crusts and drifts in uneven patches with ripples (sastrugi) that change direction, and ice crystals glint as you move.
+   Fine detail fades with distance so far snow does not shimmer; the larger patches carry on further. */
 const snowU = { uGlint: { value: .5 }, uWarm: { value: .3 } };
-ground.material.onBeforeCompile = (sh) => {
-  sh.uniforms.uGlint = snowU.uGlint; sh.uniforms.uWarm = snowU.uWarm;
+function snowMaterial(mat) {
+  mat.onBeforeCompile = (sh) => {
+  sh.uniforms.uGlint = snowU.uGlint; sh.uniforms.uWarm = snowU.uWarm; sh.uniforms.tLake = lakeU.tLake; sh.uniforms.uLake = lakeU.uLake;
   sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.)).xyz;');
   sh.fragmentShader = `varying vec3 vWP; uniform float uGlint, uWarm; vec3 snowN;
+` + LAKE_GLSL + `
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + 1.), f.x), f.y); }
-float snowH(vec2 p){
-  float warp = vn(p * .3) * 3. + vn(p * .8) * .9;
-  float s = .5 + .5 * sin(dot(p, vec2(.83, .55)) * 1.1 + warp * 2.6);
-  return s * .03 * vn(p * .45) + .18 * vn(p * .22) + .015 * vn(p * 7.);
+// wind ripples whose direction and strength wander from patch to patch, so there are no parallel stripes
+float ripples(vec2 p){
+  float a = 6.2832 * vn(p * .035 + 7.) + 1.5 * vn(p * .11);
+  vec2 dir = vec2(cos(a), sin(a));
+  float warp = vn(p * .3) * 3. + vn(p * .8) * 1.2;
+  float s = .5 + .5 * sin(dot(p, dir) * (.9 + .5 * vn(p * .07)) + warp * 2.6);
+  return s * s * smoothstep(.35, .8, vn(p * .06 + 3.));
 }
+float snowNear(vec2 p){ return .05 * vn(p * .6) + .035 * ripples(p) + .02 * vn(p * 2.3) + .012 * vn(p * 7.) + .006 * vn(p * 19.); }
+float snowFar(vec2 p){ return .30 * vn(p * .09) + .18 * vn(p * .22); }
 ` + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{ float d = length(vWP - cameraPosition), fade = 1. - smoothstep(25., 160., d);
-  vec2 p = vWP.xz; float e = .05, h0 = snowH(p);
-  vec2 g = vec2(snowH(p + vec2(e, 0.)) - h0, snowH(p + vec2(0., e)) - h0) / e * fade * 1.2;
+{ float d = length(vWP - cameraPosition), fN = 1. - smoothstep(12., 110., d), fF = 1. - smoothstep(150., 600., d);
+  vec2 p = vWP.xz; float e = .03, a0 = snowNear(p), b0 = snowFar(p);
+  vec2 g = vec2(snowNear(p + vec2(e, 0.)) - a0, snowNear(p + vec2(0., e)) - a0) / e * fN * 1.3
+         + vec2(snowFar(p + vec2(.4, 0.)) - b0, snowFar(p + vec2(0., .4)) - b0) / .4 * fF;
   vec3 wn = normalize((vec4(normal, 0.) * viewMatrix).xyz);
   wn = normalize(wn - vec3(g.x, 0., g.y));
   snowN = wn; normal = normalize((viewMatrix * vec4(wn, 0.)).xyz); }`).replace('#include <opaque_fragment>', `{ float d = length(vWP - cameraPosition); vec3 v = normalize(cameraPosition - vWP);
+  vec2 p = vWP.xz;
   outgoingLight *= 1.3;
   // cold blue in the troughs, like the shadows in snow
-  outgoingLight *= mix(vec3(.86, .9, 1.06), vec3(1.), smoothstep(.75, .98, snowN.y));
+  outgoingLight *= mix(vec3(.84, .89, 1.07), vec3(1.), smoothstep(.72, .98, snowN.y));
+  // grain: crystals of mixed sizes, each band fading before it gets smaller than a pixel
+  float gr = (h21(floor(p * 55.)) - .5) * .16 * (1. - smoothstep(2., 9., d))
+           + (vn(p * 22.) - .5) * .16 * (1. - smoothstep(4., 30., d))
+           + (vn(p * 6.) - .5) * .12 * (1. - smoothstep(10., 90., d))
+           + (vn(p * 1.3) + vn(p * .37) - 1.) * .10 * (1. - smoothstep(40., 220., d));
+  // wind crust (slightly brighter, smoother) and loose powder (duller) in uneven patches
+  float crust = smoothstep(.45, .75, vn(p * .045 + 11.) * .7 + vn(p * .2) * .3);
+  outgoingLight *= (1. + gr) * mix(.93, 1.05, crust);
+  // the waterline: wet, darker, bluer snow for a metre or two, then a thin crust of ice on the bank
+  float ld = lakeD(p) + 1.2 * (vn(p * .3) - .5);
+  float wet = 1. - smoothstep(-.5, 3.5, ld);
+  outgoingLight *= mix(vec3(1.), vec3(.55, .62, .78), wet * .8);
   // glints: one ice crystal per small cell, at a random spot in it, lit only from its own angle, so they twinkle as you walk
   vec2 q = vWP.xz * 14., c = floor(q); float r = h21(c);
   vec2 dir = vec2(cos(r * 40.), sin(r * 40.));
   float on = step(.93, h21(c + floor(dot(v.xz, dir) * 9. + r * 9.) * 3.7));
   float dd = length(fract(q) - (.2 + .6 * vec2(h21(c + 1.7), h21(c + 3.1))));
   float sp = on * smoothstep(.07, .0, dd) * (1. - smoothstep(2., 18., d));
-  outgoingLight += sp * uGlint * vec3(.95, .97, 1.); }
+  outgoingLight += sp * uGlint * (.6 + .8 * crust) * (1. - wet) * vec3(.95, .97, 1.); }
 #include <opaque_fragment>`);
-};
-scene.add(terrainMesh(11000, 360, (x, z) => (Math.abs(x) < 780 && Math.abs(z) < 780) ? -20 : mountain(x, z), true));
+  };
+}
+snowMaterial(ground.material);
+const mountains = terrainMesh(11000, 360, (x, z) => (Math.abs(x) < 780 && Math.abs(z) < 780) ? -20 : mountain(x, z), true);
+snowMaterial(mountains.material); scene.add(mountains);
+// the height of the mountain mesh itself (bilinear on its 30 m grid), so you stand on what you see, not on the smoother formula
+function mountainAt(x, z) {
+  const p = mountains.geometry.attributes.position, n = 361, st = 11000 / 360;
+  const fx = THREE.MathUtils.clamp((x + 5500) / st, 0, 359.999), fz = THREE.MathUtils.clamp((z + 5500) / st, 0, 359.999);
+  const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, w = fz - j, y = (a, b) => p.getY(b * n + a);
+  return (y(i, j) * (1 - u) + y(i + 1, j) * u) * (1 - w) + (y(i, j + 1) * (1 - u) + y(i + 1, j + 1) * u) * w;
+}
 
 // forest: dark spruces in clumps, none in the lake and none right where you start
 {
@@ -237,10 +291,10 @@ const water = new Reflector(new THREE.CircleGeometry(400, 96), {
   textureWidth: 512, textureHeight: 512, color: 0xffffff, multisample: 0,
   shader: {
     name: 'Lake',
-    uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uTime: { value: 0 } },
+    uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uTime: { value: 0 }, tLake: lakeU.tLake, uLake: lakeU.uLake },
     vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW;\n' +
       'void main(){ vUv = textureMatrix * vec4(position, 1.); vW = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'uniform sampler2D tDiffuse; uniform float uTime; varying vec4 vUv; varying vec3 vW;\n' +
+    fragmentShader: 'uniform sampler2D tDiffuse; uniform float uTime; varying vec4 vUv; varying vec3 vW;\n' + LAKE_GLSL +
       // waves: a handful of travelling ripples plus slow gusts, so some patches of the lake are calm and some shiver
       'float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' +
       'float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }\n' +
@@ -254,17 +308,29 @@ const water = new Reflector(new THREE.CircleGeometry(400, 96), {
       'void main(){ vec2 p = vW.xz; float t = uTime;\n' +
       '  float dist = length(vW - cameraPosition);\n' +
       '  float gust = .35 + .9 * smoothstep(.3, .75, vn(p * .012 + vec2(t * .02, -t * .015)));   // wind patches drift across the lake\n' +
-      '  vec2 g = grad(p, t) * gust * mix(1., .35, smoothstep(30., 260., dist));\n' +
+      // the shore: a ragged rim of thin ice and slush a few metres wide, calm water inside it, and the edge fades instead of being cut
+      '  float ld = lakeD(p) + 2.5 * (vn(p * .09) - .5) + .8 * (vn(p * .6) - .5);\n' +
+      '  float ice = smoothstep(-9., -2., ld + 7. * smoothstep(.55, .8, vn(p * .03 + 4.)));\n' +
+      '  float edge = smoothstep(1.2, -1.2, ld);\n' +
+      '  if (edge < .003) discard;\n' +
+      '  vec2 g = grad(p, t) * gust * mix(1., .35, smoothstep(30., 260., dist)) * (1. - .9 * ice) * smoothstep(-.3, -6., ld);\n' +
       '  vec3 n = normalize(vec3(-g.x, 1., -g.y));\n' +
       '  vec3 v = normalize(cameraPosition - vW);\n' +
       '  vec4 uv = vUv; uv.x += n.x * .12 * uv.w; uv.y += n.z * .30 * uv.w;   // reflections stretch into vertical streaks, as on real water\n' +
       '  vec3 c = texture2DProj(tDiffuse, uv).rgb;\n' +
       '  float F = .30 + .70 * pow(1. - max(dot(v, n), 0.), 4.);   // tilted wave faces catch more sky\n' +
       '  vec3 body = vec3(.004, .006, .012) * (1. + 2. * max(n.y - .98, 0.));\n' +
-      '  gl_FragColor = vec4(mix(body, c, clamp(F, 0., 1.)), 1.);\n' +
+      '  vec3 col = mix(body, c, clamp(F, 0., 1.));\n' +
+      // ice is matte and pale: it takes the sky's colour from the blurred reflection, with cracks and frost grain
+      '  float frost = .75 + .25 * vn(p * 4.) + .15 * (vn(p * 21.) - .5) * (1. - smoothstep(5., 40., dist));\n' +
+      '  float crack = smoothstep(.04, .0, abs(vn(p * .5) - .5)) * (1. - smoothstep(10., 60., dist));\n' +
+      '  vec3 iceC = (vec3(dot(c, vec3(.33))) * .5 + c * .25 + vec3(.04, .05, .08)) * frost * (1. - .35 * crack);\n' +
+      '  col = mix(col, iceC, ice * .85);\n' +
+      '  gl_FragColor = vec4(col, edge);\n' +
       '  #include <tonemapping_fragment>\n  #include <colorspace_fragment>\n}'
   }
 });
+water.material.transparent = true;   // the waterline fades into the wet snow
 water.rotation.x = -Math.PI / 2; water.position.set(LAKE.x, 0, LAKE.z);
 scene.add(water);
 
@@ -312,6 +378,44 @@ addEventListener('pointerdown', sndInit);
 $('helpBtn').addEventListener('click', () => hint(!$('hint').classList.contains('on')));
 function toggleFs() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
 $('fsBtn').addEventListener('click', toggleFs);
+/* ---- film: save exactly what you see as a PNG, with no buttons or text (they are HTML, not on the canvas).
+   The one frame is rendered at up to 2x so the picture is sharper than the 1x live view. ---- */
+function film() {
+  const keep = pr, hi = Math.min(2, Math.max(1, devicePixelRatio || 1) * 1.5);
+  renderer.setPixelRatio(hi); resize();
+  skyU.uPx.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.max(1, cv.height);
+  renderer.render(scene, camera);
+  const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+  const name = `aurora-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
+  cv.toBlob((b) => {
+    if (b) { const a = document.createElement('a'); a.download = name; a.href = URL.createObjectURL(b); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+  }, 'image/png');
+  renderer.setPixelRatio(keep); resize();
+  const s = $('shutter'); s.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => s.classList.remove('on')));
+}
+$('filmBtn').addEventListener('click', film);
+
+/* ---- summit: a viewpoint high on the northern range, behind the lake, under the aurora. You can walk around up there ---- */
+const PEAK = (() => {
+  let best = null;
+  for (let a = -.6; a <= .6; a += .01) for (let r = 1400; r <= 4200; r += 15) {   // the true top of the northern range, so nothing rises in front of you
+    const x = Math.sin(a) * r, z = -Math.cos(a) * r, y = mountainAt(x, z);
+    if (!best || y > best.y) best = { x, z, y };
+  }
+  return best;
+})();
+const HOME = { x: 0, z: 0 };
+let onPeak = false;
+function standAt(x, z) { camera.position.set(x, groundAt(x, z) + 1.7, z); }
+function groundAt(x, z) { return onPeak ? mountainAt(x, z) + .4 : Math.max(height(x, z), .3); }
+function togglePeak() {
+  onPeak = !onPeak;
+  if (onPeak) { HOME.x = camera.position.x; HOME.z = camera.position.z; standAt(PEAK.x, PEAK.z); camera.rotation.set(.05, 0, 0); }
+  else standAt(HOME.x, HOME.z);
+  $('peakBtn').textContent = onPeak ? '湖边 Lake' : '雪山 Summit';
+  $('peakBtn').setAttribute('aria-pressed', String(onPeak));
+}
+$('peakBtn').addEventListener('click', togglePeak);
 const typing = (e) => /INPUT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName);
 addEventListener('keydown', (e) => {
   if (typing(e)) return;
@@ -320,6 +424,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyF' && !e.repeat) toggleFs();
   if (e.code === 'KeyC' && !e.repeat) nextPal();
   if (e.code === 'KeyM' && !e.repeat) setSnd(!SND.on);
+  if (e.code === 'KeyP' && !e.repeat) film();
+  if (e.code === 'KeyT' && !e.repeat) togglePeak();
   sndInit();
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -383,13 +489,15 @@ function walk(dt) {
   const speed = (keys.ShiftLeft || keys.ShiftRight ? 9 : 4) * dt;
   camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); right.set(-fwd.z, 0, fwd.x);
   const nx = camera.position.x + (fwd.x * f + right.x * s) * speed, nz = camera.position.z + (fwd.z * f + right.z * s) * speed;
-  if (lakeDist(nx, nz) > 2 && Math.hypot(nx, nz) < 680) {   // the shore and the edge of the world stop you
+  const free = onPeak ? Math.hypot(nx - PEAK.x, nz - PEAK.z) < 260 && mountainAt(nx, nz) > PEAK.y - 160   // stay near the top, don't walk off a cliff
+    : lakeDist(nx, nz) > 2 && Math.hypot(nx, nz) < 680;                                                  // the shore and the edge of the world stop you
+  if (free) {
     const fast = speed > 6 * dt;
     SND.dist += Math.hypot(nx - camera.position.x, nz - camera.position.z);
     if (SND.dist > (fast ? 2.6 : 2.1)) { SND.dist = 0; step(fast); }   // about 1.9 steps a second walking (4 m/s), 3.5 running
     camera.position.x = nx; camera.position.z = nz;
   }
-  const gy = Math.max(height(camera.position.x, camera.position.z), .3) + 1.7;
+  const gy = groundAt(camera.position.x, camera.position.z) + 1.7;
   camera.position.y += (gy - camera.position.y) * Math.min(dt * 10, 1);
 }
 
@@ -478,7 +586,7 @@ function frame(now) {
 }
 // you start a few steps from the water's edge, facing the lake and the aurora
 { let z = 0; while (lakeDist(0, z) > 5 && z > -300) z -= .5; camera.position.set(0, Math.max(height(0, z), .3) + 1.7, z); }
-if (test) { hint(false); const m = /[?&]sub=([\d.]+)/.exec(location.search); if (m) { S.sub = S.subA = +m[1]; } const v = /[?&]view=([-\d.]+)/.exec(location.search); if (v) camera.rotation.x = +v[1]; const p = /[?&]at=([-\d.]+),([-\d.]+)/.exec(location.search); if (p) camera.position.set(+p[1], 0, +p[2]); camera.position.y = Math.max(height(camera.position.x, camera.position.z), .3) + 1.7; }
+if (test) { hint(false); if (/[?&]peak\b/.test(location.search)) togglePeak(); const m = /[?&]sub=([\d.]+)/.exec(location.search); if (m) { S.sub = S.subA = +m[1]; } const v = /[?&]view=([-\d.]+)/.exec(location.search); if (v) camera.rotation.x = +v[1]; const p = /[?&]at=([-\d.]+),([-\d.]+)/.exec(location.search); if (p) camera.position.set(+p[1], 0, +p[2]); camera.position.y = groundAt(camera.position.x, camera.position.z) + 1.7; }
 requestAnimationFrame(frame);
 window.__world = { S, camera, scene };
 </script>
