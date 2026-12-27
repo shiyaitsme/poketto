@@ -92,7 +92,8 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(6000, 64, 32), new THREE.Sha
     SKY_FUNCS +
     '\nvoid main(){ vec3 d = normalize(vDir); vec3 rd = vec3(d.x, d.y, -d.z);   // three looks down -z; the aurora shader looks north along +z\n' +
     '  float dither = h21(gl_FragCoord.xy + fract(T) * 13.);\n' +
-    '  vec3 col = rd.y > 0. ? skyAt(rd, dither) : (skyH() * skyB() + horGlow() * .7);\n' +
+    // below the horizon (only seen past the far range, e.g. from the summit): the horizon's own haze, so there is no dark band
+    '  vec3 col = rd.y > 0. ? skyAt(rd, dither) : (skyH() * skyB() * 1.9 + horGlow()) * mix(1., .6, smoothstep(0., -.25, rd.y));\n' +
     '  gl_FragColor = vec4(pow(clamp(col, 0., 1.), vec3(2.2)), 1.);   // the shader works in display colours; hand three linear\n' +
     '  #include <colorspace_fragment>\n}'
 }));
@@ -125,8 +126,9 @@ function mountain(x, z) {      // far ring: rises from ~1.2 km, highest to the n
   const r = Math.hypot(x, z), a = Math.atan2(x, -z);
   const rise = THREE.MathUtils.smoothstep(r, 1100, 2600);
   const north = .45 + .55 * Math.pow(Math.max(0, Math.cos(a)), .7);
-  const ridge = 1 - Math.abs(2 * fbm(x * .0011 + 3, z * .0011, 6) - 1);         // sharp ridges
-  return rise * north * (220 + 900 * ridge * ridge) - 40 * (1 - rise);
+  const f = 2 * fbm(x * .0011 + 3, z * .0011, 5) - 1;
+  const ridge = 1 - Math.sqrt(f * f + .012);                                       // ridges rounded over by snow, not knife edges
+  return rise * north * (220 + 820 * ridge * ridge) - 40 * (1 - rise);
 }
 function terrainMesh(size, seg, fn, snowy) {
   const g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2);
@@ -136,9 +138,9 @@ function terrainMesh(size, seg, fn, snowy) {
   const n = g.attributes.normal;
   for (let i = 0; i < p.count; i++) {
     const up = n.getY(i), y = p.getY(i);
-    let rock = snowy ? THREE.MathUtils.smoothstep(1 - up, .28, .5) : 0;          // steep faces shed their snow
+    let rock = snowy ? THREE.MathUtils.smoothstep(1 - up, .38, .62) : 0;         // only the steepest faces shed their snow
     if (snowy) rock *= THREE.MathUtils.smoothstep(y, 30, 120);
-    const c = 1 - .82 * rock;
+    const c = 1 - .5 * rock;
     col[i * 3] = c * .93; col[i * 3 + 1] = c * .94; col[i * 3 + 2] = c;
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -165,14 +167,17 @@ const lakeU = { tLake: { value: lakeTex }, uLake: { value: new THREE.Vector3(LAK
 /* snow: the surface is never one even sheet. Close up it is grainy (crystals and tiny pits, several sizes mixed),
    wind leaves crusts and drifts in uneven patches with ripples (sastrugi) that change direction, and ice crystals glint as you move.
    Fine detail fades with distance so far snow does not shimmer; the larger patches carry on further. */
-const snowU = { uGlint: { value: .5 }, uWarm: { value: .3 } };
+// uOff: snow patterns are computed around where you are (0,0 at the lake, the summit up top), so the noise keeps full precision
+const snowU = { uGlint: { value: .5 }, uWarm: { value: .3 }, uOff: { value: new THREE.Vector2() } };
 function snowMaterial(mat) {
   mat.onBeforeCompile = (sh) => {
   sh.uniforms.uGlint = snowU.uGlint; sh.uniforms.uWarm = snowU.uWarm; sh.uniforms.tLake = lakeU.tLake; sh.uniforms.uLake = lakeU.uLake;
   sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.)).xyz;');
-  sh.fragmentShader = `varying vec3 vWP; uniform float uGlint, uWarm; vec3 snowN;
+  sh.uniforms.uOff = snowU.uOff;
+  sh.fragmentShader = `varying vec3 vWP; uniform float uGlint, uWarm; uniform vec2 uOff; vec3 snowN;
 ` + LAKE_GLSL + `
-float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+// mod: far from the origin (the summit is ~2 km out) big numbers lose precision and the noise turns into streaks
+float h21(vec2 p){ p = mod(p, 289.); p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + 1.), f.x), f.y); }
 // wind ripples whose direction and strength wander from patch to patch, so there are no parallel stripes
@@ -187,13 +192,13 @@ float snowNear(vec2 p){ return .05 * vn(p * .6) + .035 * ripples(p) + .02 * vn(p
 float snowFar(vec2 p){ return .30 * vn(p * .09) + .18 * vn(p * .22); }
 ` + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { float d = length(vWP - cameraPosition), fN = 1. - smoothstep(12., 110., d), fF = 1. - smoothstep(150., 600., d);
-  vec2 p = vWP.xz; float e = .03, a0 = snowNear(p), b0 = snowFar(p);
+  vec2 p = vWP.xz - uOff; float e = .03, a0 = snowNear(p), b0 = snowFar(p);
   vec2 g = vec2(snowNear(p + vec2(e, 0.)) - a0, snowNear(p + vec2(0., e)) - a0) / e * fN * 1.3
          + vec2(snowFar(p + vec2(.4, 0.)) - b0, snowFar(p + vec2(0., .4)) - b0) / .4 * fF;
   vec3 wn = normalize((vec4(normal, 0.) * viewMatrix).xyz);
   wn = normalize(wn - vec3(g.x, 0., g.y));
   snowN = wn; normal = normalize((viewMatrix * vec4(wn, 0.)).xyz); }`).replace('#include <opaque_fragment>', `{ float d = length(vWP - cameraPosition); vec3 v = normalize(cameraPosition - vWP);
-  vec2 p = vWP.xz;
+  vec2 p = vWP.xz - uOff;
   outgoingLight *= 1.3;
   // cold blue in the troughs, like the shadows in snow
   outgoingLight *= mix(vec3(.84, .89, 1.07), vec3(1.), smoothstep(.72, .98, snowN.y));
@@ -206,7 +211,7 @@ float snowFar(vec2 p){ return .30 * vn(p * .09) + .18 * vn(p * .22); }
   float crust = smoothstep(.45, .75, vn(p * .045 + 11.) * .7 + vn(p * .2) * .3);
   outgoingLight *= (1. + gr) * mix(.93, 1.05, crust);
   // the waterline: wet, darker, bluer snow for a metre or two, then a thin crust of ice on the bank
-  float ld = lakeD(p) + 1.2 * (vn(p * .3) - .5);
+  float ld = lakeD(vWP.xz) + 1.2 * (vn(p * .3) - .5);
   float wet = 1. - smoothstep(-.5, 3.5, ld);
   outgoingLight *= mix(vec3(1.), vec3(.55, .62, .78), wet * .8);
   // glints: one ice crystal per small cell, at a random spot in it, lit only from its own angle, so they twinkle as you walk
@@ -220,12 +225,12 @@ float snowFar(vec2 p){ return .30 * vn(p * .09) + .18 * vn(p * .22); }
   };
 }
 snowMaterial(ground.material);
-const mountains = terrainMesh(11000, 360, (x, z) => (Math.abs(x) < 780 && Math.abs(z) < 780) ? -20 : mountain(x, z), true);
+const mountains = terrainMesh(11000, 440, (x, z) => (Math.abs(x) < 780 && Math.abs(z) < 780) ? -20 : mountain(x, z), true);
 snowMaterial(mountains.material); scene.add(mountains);
 // the height of the mountain mesh itself (bilinear on its 30 m grid), so you stand on what you see, not on the smoother formula
 function mountainAt(x, z) {
-  const p = mountains.geometry.attributes.position, n = 361, st = 11000 / 360;
-  const fx = THREE.MathUtils.clamp((x + 5500) / st, 0, 359.999), fz = THREE.MathUtils.clamp((z + 5500) / st, 0, 359.999);
+  const p = mountains.geometry.attributes.position, n = 441, st = 11000 / 440;
+  const fx = THREE.MathUtils.clamp((x + 5500) / st, 0, 439.999), fz = THREE.MathUtils.clamp((z + 5500) / st, 0, 439.999);
   const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, w = fz - j, y = (a, b) => p.getY(b * n + a);
   return (y(i, j) * (1 - u) + y(i + 1, j) * u) * (1 - w) + (y(i, j + 1) * (1 - u) + y(i + 1, j + 1) * u) * w;
 }
@@ -404,13 +409,28 @@ const PEAK = (() => {
   }
   return best;
 })();
+// the top itself: a broad, rounded snow cap (5 m mesh) with soft drifts, so you stand on snow, not on the coarse spikes of the far range.
+// It melts into the range below where the range is higher, and is only drawn while you are up there.
+function capAt(x, z) {
+  const dx = x - PEAK.x, dz = z - PEAK.z, r2 = dx * dx + dz * dz;
+  // a small rounded top (~60 m across), then the snow falls away steeply so you see the range and valleys below you
+  const dome = PEAK.y + 70 - .0006 * r2 - 260 * THREE.MathUtils.smoothstep(Math.sqrt(r2), 50, 320) - 14 * (1 - Math.exp(-r2 / 90000)) * fbm(x * .004 + 2, z * .004)
+    + 1.6 * fbm(x * .02, z * .02, 3) + .5 * fbm(x * .08, z * .08, 2);
+  return Math.max(mountainAt(x, z) - 2, dome);
+}
+const cap = terrainMesh(1000, 200, (x, z) => capAt(x + PEAK.x, z + PEAK.z), false);
+cap.position.set(PEAK.x, 0, PEAK.z); cap.visible = false;
+snowMaterial(cap.material); scene.add(cap);
 const HOME = { x: 0, z: 0 };
 let onPeak = false;
 function standAt(x, z) { camera.position.set(x, groundAt(x, z) + 1.7, z); }
-function groundAt(x, z) { return onPeak ? mountainAt(x, z) + .4 : Math.max(height(x, z), .3); }
+function groundAt(x, z) { return onPeak ? capAt(x, z) : Math.max(height(x, z), .3); }
 function togglePeak() {
   onPeak = !onPeak;
-  if (onPeak) { HOME.x = camera.position.x; HOME.z = camera.position.z; standAt(PEAK.x, PEAK.z); camera.rotation.set(.05, 0, 0); }
+  cap.visible = onPeak;
+  snowU.uOff.value.set(onPeak ? Math.round(PEAK.x) : 0, onPeak ? Math.round(PEAK.z) : 0);
+  scene.fog.density = onPeak ? .00042 : .00028;   // thicker air in the distance hides where the far range ends
+  if (onPeak) { HOME.x = camera.position.x; HOME.z = camera.position.z; standAt(PEAK.x, PEAK.z); camera.rotation.set(.32, 0, 0); }
   else standAt(HOME.x, HOME.z);
   $('peakBtn').textContent = onPeak ? '湖边 Lake' : '雪山 Summit';
   $('peakBtn').setAttribute('aria-pressed', String(onPeak));
@@ -489,7 +509,7 @@ function walk(dt) {
   const speed = (keys.ShiftLeft || keys.ShiftRight ? 9 : 4) * dt;
   camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); right.set(-fwd.z, 0, fwd.x);
   const nx = camera.position.x + (fwd.x * f + right.x * s) * speed, nz = camera.position.z + (fwd.z * f + right.z * s) * speed;
-  const free = onPeak ? Math.hypot(nx - PEAK.x, nz - PEAK.z) < 260 && mountainAt(nx, nz) > PEAK.y - 160   // stay near the top, don't walk off a cliff
+  const free = onPeak ? Math.hypot(nx - PEAK.x, nz - PEAK.z) < 220 && capAt(nx, nz) > PEAK.y - 40   // stay near the top, don't walk off a cliff
     : lakeDist(nx, nz) > 2 && Math.hypot(nx, nz) < 680;                                                  // the shore and the edge of the world stop you
   if (free) {
     const fast = speed > 6 * dt;
