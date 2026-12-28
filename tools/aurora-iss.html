@@ -250,50 +250,53 @@ function rpath(P, rr) {
   return d + 'Z';
 }
 function drawFrame() {
-  const w = innerWidth, h = innerHeight, cx = w * .5, cy = h * .52;
-  const ww = Math.min(w * .84, h * 1.55), hh = Math.min(h * .76, ww * .6);
-  const x0 = cx - ww / 2, y0 = cy - hh / 2, inset = ww * .075, r = ww * .045;
-  const P = [[x0 + inset, y0], [x0 + ww - inset, y0], [x0 + ww, y0 + hh], [x0, y0 + hh]];
+  const w = innerWidth, h = innerHeight, cx = w * .5, cy = h * .5;
+  const ww = Math.min(w * .86, h * 1.6), hh = Math.min(h * .8, ww * .62);
+  const x0 = cx - ww / 2, y0 = cy - hh / 2, inset = ww * .035, r = ww * .085;
+  // a rounded window seen a little from below and to one side, like the photos: the top edge slightly narrower
+  const P = [[x0 + inset, y0], [x0 + ww - inset * .4, y0 + hh * .02], [x0 + ww, y0 + hh], [x0 + inset * .3, y0 + hh * .985]];
   const grow = (k) => P.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]);
-  const pane = rpath(P, r), blur = Math.max(1.5, ww * .0035);
-  // a handrail below the window, out of focus, lit from the window above
-  const hrY = y0 + hh + (h - (y0 + hh)) * .55, hrH = Math.max(10, ww * .018), hrX0 = cx - ww * .42, hrX1 = cx + ww * .42;
-  const post = (x) => `<rect x="${(x - hrH * .45).toFixed(1)}" y="${(hrY).toFixed(1)}" width="${(hrH * .9).toFixed(1)}" height="${(h - hrY + 10).toFixed(1)}" fill="#0a0b0d"/>`;
+  const pane = rpath(P, r), u = ww / 1000;
+  // fine scratches and specks on the glass, fixed per window size
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let marks = '';
+  for (let i = 0; i < 9; i++) {
+    const x = x0 + ww * (.1 + .8 * rnd()), y = y0 + hh * (.08 + .84 * rnd()), a = rnd() * Math.PI, l = u * (20 + 90 * rnd());
+    marks += `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x + Math.cos(a) * l).toFixed(1)}" y2="${(y + Math.sin(a) * l * .3).toFixed(1)}" stroke="#dfe8ff" stroke-opacity="${(.03 + .05 * rnd()).toFixed(3)}" stroke-width=".7"/>`;
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = x0 + ww * rnd(), y = y0 + hh * rnd(), s = u * (.8 + 2.2 * rnd() ** 3);
+    marks += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${s.toFixed(2)}" fill="#e8eeff" fill-opacity="${(.10 + .35 * rnd()).toFixed(2)}"/>`;
+  }
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   svg.innerHTML = `
   <defs>
     <mask id="hole"><rect width="${w}" height="${h}" fill="#fff"/><path d="${pane}" fill="#000"/></mask>
     <clipPath id="glassClip"><path d="${pane}"/></clipPath>
-    <radialGradient id="cabin" cx="50%" cy="50%" r="72%"><stop offset="40%" stop-color="#1a1c21"/><stop offset="72%" stop-color="#0c0d10"/><stop offset="100%" stop-color="#040405"/></radialGradient>
-    <linearGradient id="well" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--rimTop)"/><stop offset=".45" stop-color="#1b1e23"/><stop offset="1" stop-color="#0d0e11"/></linearGradient>
-    <linearGradient id="lip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3f47"/><stop offset=".5" stop-color="#22252b"/><stop offset="1" stop-color="#15171b"/></linearGradient>
-    <linearGradient id="rail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b4048"/><stop offset=".35" stop-color="#1e2126"/><stop offset="1" stop-color="#0b0c0e"/></linearGradient>
-    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2=".6"><stop offset=".18" stop-color="#fff" stop-opacity="0"/><stop offset=".26" stop-color="#e8f0ff" stop-opacity=".026"/><stop offset=".31" stop-color="#fff" stop-opacity="0"/><stop offset=".66" stop-color="#fff" stop-opacity="0"/><stop offset=".69" stop-color="#e8f0ff" stop-opacity=".014"/><stop offset=".72" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <filter id="defocus" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="${blur.toFixed(1)}"/></filter>
-    <filter id="far" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="${(blur * 3.5).toFixed(1)}"/></filter>
-    <filter id="dust" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${(130 / ww).toFixed(4)}" numOctaves="3" seed="7"/>
-      <feColorMatrix values="0 0 0 0 .85  0 0 0 0 .88  0 0 0 0 .92  0 0 0 2.6 -1.4"/></filter>
-    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .55  0 0 0 .10 0"/></filter>
+    <radialGradient id="cabin" cx="50%" cy="50%" r="75%"><stop offset="55%" stop-color="#07080a"/><stop offset="100%" stop-color="#010101"/></radialGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="var(--rimTop)"/><stop offset=".22" stop-color="#9aa3ae"/><stop offset=".4" stop-color="#3a3e44"/>
+      <stop offset=".62" stop-color="#1c1e22"/><stop offset=".82" stop-color="#6d747d"/><stop offset="1" stop-color="#24272b"/></linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="${(u * 1.1).toFixed(2)}"/></filter>
+    <filter id="vign"><feGaussianBlur stdDeviation="${(u * 22).toFixed(1)}"/></filter>
+    <filter id="smudge" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${(3.2 / ww).toFixed(5)} ${(5 / ww).toFixed(5)}" numOctaves="4" seed="4"/>
+      <feColorMatrix values="0 0 0 0 .82  0 0 0 0 .87  0 0 0 0 .95  0 0 0 3.2 -1.75"/></filter>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .55  0 0 0 .06 0"/></filter>
   </defs>
-  <g filter="url(#defocus)">
-    <g mask="url(#hole)">
-      <rect width="${w}" height="${h}" fill="url(#cabin)"/>
-      <path d="${rpath(grow(1.11), r * 1.6)}" fill="none" stroke="#08090b" stroke-width="${(ww * .012).toFixed(1)}"/>
-      <path d="${rpath(grow(1.08), r * 1.45)}" fill="url(#lip)"/>
-      <path d="${rpath(grow(1.055), r * 1.3)}" fill="#0e1013"/>
-      <path d="${rpath(grow(1.045), r * 1.25)}" fill="url(#well)"/>
-      <path d="${rpath(grow(1.006), r * 1.02)}" fill="none" stroke="#050506" stroke-width="${(ww * .006).toFixed(1)}"/>
-      <rect width="${w}" height="${h}" filter="url(#grain)"/>
+  <g mask="url(#hole)">
+    <rect width="${w}" height="${h}" fill="url(#cabin)"/>
+    <path d="${rpath(grow(1.035), r * 1.12)}" fill="#030304"/>
+    <g filter="url(#soft)">
+      <path d="${rpath(grow(1.028), r * 1.1)}" fill="none" stroke="url(#metal)" stroke-width="${(u * 9).toFixed(1)}"/>
+      <path d="${rpath(grow(1.012), r * 1.04)}" fill="none" stroke="#0a0b0d" stroke-width="${(u * 7).toFixed(1)}"/>
+      <path d="${rpath(grow(1.004), r * 1.01)}" fill="none" stroke="url(#metal)" stroke-opacity=".55" stroke-width="${(u * 1.6).toFixed(1)}"/>
     </g>
-  </g>
-  <g filter="url(#far)">
-    ${post(hrX0 + ww * .05)}${post(hrX1 - ww * .05)}
-    <rect x="${hrX0.toFixed(1)}" y="${(hrY - hrH / 2).toFixed(1)}" width="${(hrX1 - hrX0).toFixed(1)}" height="${hrH.toFixed(1)}" rx="${(hrH / 2).toFixed(1)}" fill="url(#rail)"/>
+    <rect width="${w}" height="${h}" filter="url(#grain)"/>
   </g>
   <g clip-path="url(#glassClip)">
-    <rect width="${w}" height="${h}" fill="url(#sheen)"/>
-    <rect width="${w}" height="${h}" filter="url(#dust)" opacity=".045"/>
-    <path d="${rpath(grow(.982), r * .95)}" fill="none" stroke="rgba(215,230,255,.06)" stroke-width="1.2" filter="url(#defocus)"/>
+    <path d="${pane}" fill="none" stroke="#000" stroke-opacity=".85" stroke-width="${(u * 60).toFixed(1)}" filter="url(#vign)"/>
+    <rect width="${w}" height="${h}" filter="url(#smudge)" opacity=".05"/>
+    <g filter="url(#soft)" opacity=".9">${marks}</g>
   </g>`;
 }
 let frameOn = !/[?&]noframe\b/.test(q);
