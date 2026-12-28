@@ -449,26 +449,16 @@ const cam = new THREE.PerspectiveCamera(60, 1, 0.03, 50);
 cam.rotation.order = 'YXZ';
 
 /* =========================================================================
-   REAL 3D ISS CIRCULAR OBSERVATORY RING WINDOW (Cupola Nadir Viewport #7)
-   - Single wide, unobstructed circular ring window (no obstructing middle pillars!)
-   - Deep dead-matte dark anodized aerospace aluminum ring well + subtle hairline inner lip
-   - Subtle matte perimeter bolts & natural micro-speckle / fine-scratch fused-silica glass
+   REAL 3D ISS WRAPAROUND PANORAMIC RING-BAND OBSERVATION WINDOW
+   - Continuous 360° curved horizontal panoramic viewport (NO vertical pillars blocking the view!)
+   - Deep dead-matte dark anodized upper & lower spacecraft bulkheads + subtle inner chamfer lip
+   - Subtle matte perimeter bolts & natural micro-speckle / fine-scratch curved fused-silica glass
    ========================================================================= */
 const cupolaGroup = new THREE.Group();
 const BASE_PITCH = -24 * Math.PI / 180;
 cupolaGroup.rotation.order = 'YXZ';
 cupolaGroup.rotation.x = BASE_PITCH;
 scene.add(cupolaGroup);
-
-// Circular ring contour helper
-function circlePoints(radius, segs = 128) {
-  const pts = [];
-  for (let i = 0; i < segs; i++) {
-    const a = (i / segs) * Math.PI * 2;
-    pts.push([Math.cos(a) * radius, Math.sin(a) * radius]);
-  }
-  return pts;
-}
 
 // Authentic ISS Cupola fused-silica glass texture: matching the Plane window's natural micro-speckle clusters
 // (fine dried condensation/micro-droplet clusters + restrained hairline scratches, zero circular rings, crystal-clear corners)
@@ -526,98 +516,86 @@ function makeCupolaGlassTex() {
 
 const glassTex = makeCupolaGlassTex();
 
-// Build the single wide, unobstructed 3D circular space station ring window
-function buildCircularWindow() {
+// Build a continuous 360° curved panoramic ring-band spacecraft window (zero vertical pillars!)
+function buildPanoramicRingWindow() {
   const g = new THREE.Group();
-  const R = 0.42; // wide panoramic circular opening
+  const R = 1.05;          // cylindrical deck radius around the viewer
+  const halfH = 0.345;     // vertical opening half-height (wide panoramic horizontal band)
   const segs = 128;
 
-  // Solid matte-black cabin bulkhead wall around the circular viewport
-  const wallShape = new THREE.Shape();
-  wallShape.moveTo(-3.2, -2.4);
-  wallShape.lineTo( 3.2, -2.4);
-  wallShape.lineTo( 3.2,  2.4);
-  wallShape.lineTo(-3.2,  2.4);
-  wallShape.closePath();
-
-  const outerPts = circlePoints(R * 1.14, segs);
-  const hole = new THREE.Path();
-  outerPts.forEach(([x, y], i) => i ? hole.lineTo(x, y) : hole.moveTo(x, y));
-  hole.closePath();
-  wallShape.holes.push(hole);
-
-  const wallMat = new THREE.MeshStandardMaterial({
-    color: 0x040507, roughness: 0.96, metalness: 0.04
-  });
-  const wallMesh = new THREE.Mesh(new THREE.ShapeGeometry(wallShape, 1), wallMat);
-  wallMesh.position.z = 0.088;
-  g.add(wallMesh);
-
-  // Deep matte-black anodized aluminum circular window well with a restrained crisp inner chamfer lip
-  const rings = [
-    { r: R * 1.145, z: 0.088, lit: 0.03 },
-    { r: R * 1.105, z: 0.098, lit: 0.06 }, // subtle raised circular bolt flange
-    { r: R * 1.068, z: 0.082, lit: 0.11 },
-    { r: R * 1.036, z: 0.048, lit: 0.17 },
-    { r: R * 1.012, z: 0.010, lit: 0.25 },
-    { r: R * 1.002, z: -0.018, lit: 0.50 }, // restrained thin edge catch-light right at the glass
-    { r: R * 0.996, z: -0.052, lit: 0.10 },
-  ];
-
-  const pos = [], col = [], idx = [];
-  for (let r = 0; r < rings.length; r++) {
-    const rad = rings[r].r, z = rings[r].z, lit = rings[r].lit;
-    const pts = circlePoints(rad, segs);
-    for (let i = 0; i < segs; i++) {
-      const [x, y] = pts[i];
-      pos.push(x, y, z);
-      const topCatch = THREE.MathUtils.clamp((y / R) * 0.25 + 0.72, 0.35, 1.0);
-      const v = 0.03 + lit * topCatch * 0.42;
-      col.push(v * 0.96, v * 0.98, v * 1.02);
+  // Loft a curved 3D cylindrical ring-bevel profile for both the upper and lower window sills
+  function makeCurvedBevel(signY) {
+    // Profile rings from outer dark cabin bulkhead -> raised matte flange -> deep inner bevel -> glass seal
+    const profile = [
+      { r: R - 0.10, y: signY * (halfH + 1.40), lit: 0.02 },
+      { r: R - 0.10, y: signY * (halfH + 0.085), lit: 0.04 },
+      { r: R - 0.112, y: signY * (halfH + 0.055), lit: 0.07 }, // subtle raised aerospace flange
+      { r: R - 0.095, y: signY * (halfH + 0.036), lit: 0.12 },
+      { r: R - 0.055, y: signY * (halfH + 0.018), lit: 0.19 },
+      { r: R - 0.015, y: signY * (halfH + 0.005), lit: 0.28 },
+      { r: R + 0.004, y: signY * (halfH + 0.000), lit: 0.48 }, // subtle crisp hairline lip right at the glass
+      { r: R + 0.035, y: signY * (halfH - 0.004), lit: 0.10 },
+    ];
+    const pos = [], col = [], idx = [];
+    for (let p = 0; p < profile.length; p++) {
+      const { r, y, lit } = profile[p];
+      const v = 0.03 + lit * (signY > 0 ? 0.42 : 0.30);
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        pos.push(Math.sin(a) * r, y, -Math.cos(a) * r);
+        col.push(v * 0.96, v * 0.98, v * 1.02);
+      }
     }
-  }
-  for (let r = 0; r < rings.length - 1; r++) {
-    for (let i = 0; i < segs; i++) {
-      const ni = (i + 1) % segs;
-      const a = r * segs + i, b = r * segs + ni, c = (r + 1) * segs + ni, d = (r + 1) * segs + i;
-      idx.push(a, c, b, a, d, c);
+    const stride = segs + 1;
+    for (let p = 0; p < profile.length - 1; p++) {
+      for (let i = 0; i < segs; i++) {
+        const a = p * stride + i, b = a + 1, c = (p + 1) * stride + i + 1, d = (p + 1) * stride + i;
+        if (signY > 0) idx.push(a, c, b, a, d, c);
+        else idx.push(a, b, c, a, c, d);
+      }
     }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xffffff, vertexColors: true, roughness: 0.92, metalness: 0.08, side: THREE.DoubleSide
+    });
+    return new THREE.Mesh(geo, mat);
   }
-  const wellGeo = new THREE.BufferGeometry();
-  wellGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  wellGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  wellGeo.setIndex(idx);
-  wellGeo.computeVertexNormals();
-  const wellMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff, vertexColors: true, roughness: 0.92, metalness: 0.08, side: THREE.DoubleSide
-  });
-  g.add(new THREE.Mesh(wellGeo, wellMat));
 
-  // Restrained dark-matte aerospace bolts spaced evenly around the circular flange
-  const boltGeo = new THREE.CylinderGeometry(0.0055, 0.0055, 0.006, 8);
+  g.add(makeCurvedBevel(1));  // upper curved bulkhead & bevel
+  g.add(makeCurvedBevel(-1)); // lower curved bulkhead & bevel
+
+  // Subtle dark-matte aerospace bolts spaced cleanly along the upper & lower curved flanges
+  const boltGeo = new THREE.CylinderGeometry(0.0055, 0.0055, 0.008, 8);
   boltGeo.rotateX(Math.PI / 2);
   const boltMat = new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.85, metalness: 0.18 });
-  const boltCount = 24;
-  for (let i = 0; i < boltCount; i++) {
-    const a = (i / boltCount) * Math.PI * 2;
-    const b = new THREE.Mesh(boltGeo, boltMat);
-    b.position.set(Math.cos(a) * R * 1.105, Math.sin(a) * R * 1.105, 0.100);
-    g.add(b);
+  const boltCount = 36;
+  for (const signY of [1, -1]) {
+    for (let i = 0; i < boltCount; i++) {
+      const a = (i / boltCount) * Math.PI * 2;
+      const b = new THREE.Mesh(boltGeo, boltMat);
+      b.position.set(Math.sin(a) * (R - 0.114), signY * (halfH + 0.055), -Math.cos(a) * (R - 0.114));
+      b.lookAt(0, signY * (halfH + 0.055), 0);
+      g.add(b);
+    }
   }
 
-  // Circular multi-pane fused-silica glass (with natural micro-speckle clusters & fine scratches)
-  const gGeo = new THREE.CircleGeometry(R * 1.002, segs);
-  const glassMesh = new THREE.Mesh(gGeo, new THREE.MeshBasicMaterial({
-    map: glassTex, transparent: true, opacity: 0.85, depthWrite: false
-  }));
-  glassMesh.position.z = -0.025;
-  g.add(glassMesh);
+  // Continuous curved cylindrical fused-silica panoramic glass (tiled cleanly around the 360° ring)
+  glassTex.wrapS = THREE.RepeatWrapping;
+  glassTex.repeat.set(4, 1);
+  const glassGeo = new THREE.CylinderGeometry(R + 0.012, R + 0.012, halfH * 2.01, segs, 1, true);
+  const glassMat = new THREE.MeshBasicMaterial({
+    map: glassTex, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.BackSide
+  });
+  g.add(new THREE.Mesh(glassGeo, glassMat));
 
-  g.position.set(0, 0, -0.84);
   return g;
 }
 
-cupolaGroup.add(buildCircularWindow());
+cupolaGroup.add(buildPanoramicRingWindow());
 cupolaGroup.visible = I.frameOn;
 I.setCupola = (v) => { cupolaGroup.visible = v; };
 
@@ -657,10 +635,10 @@ I.draw = () => {
   const v = I.view, S = I.S;
   cam.fov = v.fov * 180 / Math.PI;
   cam.updateProjectionMatrix();
-  // Subtle parallax inside the circular observatory viewport (keeps the ring framed cleanly while looking around)
+  // Rotate smoothly inside the 360° wraparound panoramic spacecraft ring window
   cam.rotation.set(
-    BASE_PITCH + (v.pitch - BASE_PITCH) * 0.14,
-    v.yaw * 0.14,
+    BASE_PITCH + (v.pitch - BASE_PITCH) * 0.25,
+    v.yaw,
     0
   );
 
