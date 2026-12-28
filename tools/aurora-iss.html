@@ -49,7 +49,7 @@
 <p class="mark"><b>在地球另一端，和极光共振</b> · 空间站 Station</p>
 <nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a><a href="/tools/aurora-plane.html">飞机 Plane</a><a href="/tools/aurora-iss.html" aria-current="page">空间站 Station</a><a href="/tools/aurora-moon.html">月球 Moon</a></nav>
 <div class="tools"><button type="button" id="winBtn" aria-pressed="true" title="Show or hide the Cupola window frame 显示或隐藏穹顶舷窗 (H)">舷窗 Window</button><button type="button" id="zoomBtn" aria-pressed="false" title="Zoom closer to the Cupola window 贴近舷窗 / 退后 (Z)">贴近 Close</button><span class="film-wrap"><button type="button" id="filmBtn" aria-expanded="false" title="Save picture 保存胶片 (P)">胶片 Film</button><span class="film-menu" id="filmMenu" role="menu"><button type="button" id="filmWinBtn" role="menuitem">带舷窗 · 舷窗+极光</button><button type="button" id="filmPureBtn" role="menuitem">纯窗外 · 无窗框</button></span></span><button type="button" id="noteBtn" title="What am I looking at 这是什么">说明 ?</button><button type="button" id="invBtn" aria-pressed="false" title="Turn the other way when you drag 拖动方向反过来">视角反转 Invert</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button></div>
-<p class="hint on" id="hint">拖动或双指滑动 <span>环顾穹顶舱</span> · 双指捏合 / Z <span>放大缩小</span> · 按住空格再松开 <span>引发亚暴</span></p>
+<p class="hint on" id="hint">拖动窗内 <span>转地球与极光</span> · 拖动舱壁 <span>调飞船角度</span> · 双指捏合 / Z <span>缩放</span> · 空格 <span>引发亚暴</span></p>
 <p class="note" id="note">你在约 420 公里高的国际空间站穹顶舱（Cupola）里，透过环绕式梯形观测窗俯瞰地球。下面是夜里的北半球：橙金色蛛网是城市灯光，淡灰蓝是被月光照亮的云；绿色的极光帘幕从约 100 公里一直立到两三百公里，顶上那一截发红是高层稀薄的氧原子。地球边缘那条细细的亮线是大气层气辉。空间站每秒飞 7.7 公里，地面一直在脚下缓缓后退。</p>
 <div class="shutter" id="shutter" aria-hidden="true"></div>
 <div class="fallback" id="fallback" hidden><p>这个浏览器打不开 WebGL2。<br><i>WebGL2 is not available in this browser.</i></p></div>
@@ -196,7 +196,8 @@ void main(){
   rd = vec3(rd.x, rd.y * cp - rd.z * sp, rd.y * sp + rd.z * cp);
   rd = vec3(rd.x * cy + rd.z * sy, rd.y, -rd.x * sy + rd.z * cy);
   vec3 ro = vec3(0.);
-  float dither = h21(gl_FragCoord.xy + fract(T) * 17.);
+  // Smooth interleaved gradient noise dither (eliminates coarse stipple near the aurora limb)
+  float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy + fract(T) * 3.1, vec2(0.06711056, 0.00583715))));
   vec2 e = sph(ro, rd, R);
   bool hit = e.x > 0.;
   vec3 col = vec3(0.);
@@ -244,9 +245,9 @@ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new U
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 gl.useProgram(prog); gl.uniform1i(U.uNight, 0);
 
-/* ---- Looking around & zooming inside the Cupola ---- */
+/* ---- Looking around: drag inside glass to pan Earth/aurora freely, drag dark spacecraft frame to move the ship window ---- */
 const deg = Math.PI / 180;
-const view = { yaw: 0, pitch: -24 * deg, fov: 60 * deg, wantFov: 60 * deg, close: false };
+const view = { yaw: 0, pitch: -24 * deg, skyYaw: 0, skyPitch: 0, fov: 60 * deg, wantFov: 60 * deg, close: false };
 { const p = /[?&]view=([-\d.]+)/.exec(q); if (p) view.pitch = +p[1]; const y = /[?&]yaw=([-\d.]+)/.exec(q); if (y) view.yaw = +y[1]; }
 
 let inv = false; try { inv = localStorage.getItem('aurora-walk-look') === 'invert'; } catch (e) {}
@@ -269,15 +270,27 @@ function zoomBy(factor) {
   $('zoomBtn').textContent = isClose ? '退后 Wide' : '贴近 Close';
 }
 
-function look(dx, dy, k) {
+function look(dx, dy, k, mode) {
   k *= inv ? -1 : 1;
-  view.yaw = Math.max(-1.1, Math.min(1.1, view.yaw + dx * k));
-  view.pitch = Math.max(-1.25, Math.min(.22, view.pitch + dy * k));
+  if (mode === 'sky') {
+    // Drag inside glass -> freely pan Earth & aurora outside the spacecraft
+    view.skyYaw += dx * k * 1.15;
+    view.skyPitch = Math.max(-0.85, Math.min(0.45, view.skyPitch + dy * k));
+  } else {
+    // Drag dark spacecraft wall/frame -> shift the spacecraft window framing itself
+    view.yaw = Math.max(-0.55, Math.min(0.55, view.yaw + dx * k));
+    view.pitch = Math.max(-0.72, Math.min(-0.10, view.pitch + dy * k));
+  }
 }
 const pts = new Map();
+let dragMode = 'sky';
 cv.addEventListener('pointerdown', (e) => {
   cv.setPointerCapture(e.pointerId);
   pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 1) {
+    const onGlass = !frameOn || (window.ISS.hitWindow ? window.ISS.hitWindow(e.clientX, e.clientY) : true);
+    dragMode = onGlass ? 'sky' : 'cabin';
+  }
   cv.classList.add('drag');
   hint(false);
   closeFilmMenu();
@@ -293,15 +306,16 @@ cv.addEventListener('pointermove', (e) => {
     return;
   }
   pts.set(e.pointerId, [e.clientX, e.clientY]);
-  look(e.clientX - prev[0], e.clientY - prev[1], view.fov / innerHeight);
+  look(e.clientX - prev[0], e.clientY - prev[1], view.fov / innerHeight, dragMode);
 });
 const up = (e) => { pts.delete(e.pointerId); if (!pts.size) cv.classList.remove('drag'); };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-// Two-finger swipe looks around; trackpad pinch (ctrl + wheel) zooms smoothly in/out
+// Two-finger swipe pans whichever zone the cursor is over; trackpad pinch zooms
 cv.addEventListener('wheel', (e) => {
   e.preventDefault(); hint(false);
-  if (e.ctrlKey) zoomBy(Math.exp(e.deltaY * .01));
-  else look(-e.deltaX, -e.deltaY, .0025 * view.fov / 1.1);
+  if (e.ctrlKey) { zoomBy(Math.exp(e.deltaY * .01)); return; }
+  const onGlass = !frameOn || (window.ISS.hitWindow ? window.ISS.hitWindow(e.clientX, e.clientY) : true);
+  look(-e.deltaX, -e.deltaY, .0025 * view.fov / 1.1, onGlass ? 'sky' : 'cabin');
 }, { passive: false });
 
 /* ---- Aurora state ---- */
@@ -352,7 +366,7 @@ $('noteBtn').addEventListener('click', () => $('note').classList.toggle('on'));
 function toggleFs() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
 $('fsBtn').addEventListener('click', toggleFs);
 
-window.ISS = { view, S, frameOn, draw: null, resize: null, setCupola: null };
+window.ISS = { view, S, frameOn, draw: null, resize: null, setCupola: null, hitWindow: null };
 let scale = 1.0;
 function resize() {
   const pr = Math.min(devicePixelRatio || 1, 1) * scale;   // 1 CSS pixel per shader pixel at most: the sky is soft, Retina density only heats the GPU
@@ -365,7 +379,7 @@ addEventListener('resize', resize); resize();
 function render() {
   gl.uniform2f(U.uRes, cv.width, cv.height);
   gl.uniform1f(U.T, S.time); gl.uniform1f(U.uTm, S.tm); gl.uniform1f(U.uTrav, S.trav);
-  gl.uniform1f(U.uYaw, view.yaw); gl.uniform1f(U.uPitch, view.pitch); gl.uniform1f(U.uFov, view.fov);
+  gl.uniform1f(U.uYaw, view.yaw + view.skyYaw); gl.uniform1f(U.uPitch, view.pitch + view.skyPitch); gl.uniform1f(U.uFov, view.fov);
   gl.uniform1f(U.uSub, S.sub); gl.uniform1f(U.uHold, S.hold); gl.uniform1f(U.uLife, S.life);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (window.ISS.draw) window.ISS.draw();
@@ -449,16 +463,39 @@ const cam = new THREE.PerspectiveCamera(60, 1, 0.03, 50);
 cam.rotation.order = 'YXZ';
 
 /* =========================================================================
-   REAL 3D ISS WRAPAROUND PANORAMIC RING-BAND OBSERVATION WINDOW
-   - Continuous 360° curved horizontal panoramic viewport (NO vertical pillars blocking the view!)
-   - Deep dead-matte dark anodized upper & lower spacecraft bulkheads + subtle inner chamfer lip
-   - Subtle matte perimeter bolts & natural micro-speckle / fine-scratch curved fused-silica glass
+   REAL 3D ISS WIDE PANORAMIC FRAMED OBSERVATION WINDOW
+   - Single wide, unobstructed rounded-trapezoid panoramic window filling most of the center
+   - Solid dead-matte dark anodized spacecraft bulkheads on ALL FOUR sides (left/right/top/bottom)
+     so the spacecraft has real physical presence without any center pillars blocking the view
+   - Subtle matte perimeter bolts & natural micro-speckle / fine-scratch fused-silica glass
    ========================================================================= */
 const cupolaGroup = new THREE.Group();
 const BASE_PITCH = -24 * Math.PI / 180;
 cupolaGroup.rotation.order = 'YXZ';
 cupolaGroup.rotation.x = BASE_PITCH;
 scene.add(cupolaGroup);
+
+function roundedPolyPoints(verts, radius, segsPerCorner = 12) {
+  const pts = [];
+  const n = verts.length;
+  for (let i = 0; i < n; i++) {
+    const prev = verts[(i - 1 + n) % n], curr = verts[i], next = verts[(i + 1) % n];
+    const v1 = [prev[0] - curr[0], prev[1] - curr[1]], v2 = [next[0] - curr[0], next[1] - curr[1]];
+    const l1 = Math.hypot(v1[0], v1[1]), l2 = Math.hypot(v2[0], v2[1]);
+    const u1 = [v1[0] / l1, v1[1] / l1], u2 = [v2[0] / l2, v2[1] / l2];
+    const r = Math.min(radius, l1 * 0.35, l2 * 0.35);
+    const p1 = [curr[0] + u1[0] * r, curr[1] + u1[1] * r];
+    const p2 = [curr[0] + u2[0] * r, curr[1] + u2[1] * r];
+    for (let s = 0; s <= segsPerCorner; s++) {
+      const t = s / segsPerCorner, it = 1 - t;
+      pts.push([
+        it * it * p1[0] + 2 * it * t * curr[0] + t * t * p2[0],
+        it * it * p1[1] + 2 * it * t * curr[1] + t * t * p2[1]
+      ]);
+    }
+  }
+  return pts;
+}
 
 // Authentic ISS Cupola fused-silica glass texture: matching the Plane window's natural micro-speckle clusters
 // (fine dried condensation/micro-droplet clusters + restrained hairline scratches, zero circular rings, crystal-clear corners)
@@ -516,88 +553,128 @@ function makeCupolaGlassTex() {
 
 const glassTex = makeCupolaGlassTex();
 
-// Build a continuous 360° curved panoramic ring-band spacecraft window (zero vertical pillars!)
-function buildPanoramicRingWindow() {
+// Build a wide panoramic framed spacecraft window (occupies most of center, matte-black edges on all 4 sides, zero pillars)
+let glassMesh = null;
+function buildWideFramedWindow() {
   const g = new THREE.Group();
-  const R = 1.05;          // cylindrical deck radius around the viewer
-  const halfH = 0.345;     // vertical opening half-height (wide panoramic horizontal band)
-  const segs = 128;
+  const topW = 1.12, botW = 1.24, h = 0.66; // wide panoramic window with clear dark left/right/top/bottom spacecraft margins
 
-  // Loft a curved 3D cylindrical ring-bevel profile for both the upper and lower window sills
-  function makeCurvedBevel(signY) {
-    // Profile rings from outer dark cabin bulkhead -> raised matte flange -> deep inner bevel -> glass seal
-    const profile = [
-      { r: R - 0.10, y: signY * (halfH + 1.40), lit: 0.02 },
-      { r: R - 0.10, y: signY * (halfH + 0.085), lit: 0.04 },
-      { r: R - 0.112, y: signY * (halfH + 0.055), lit: 0.07 }, // subtle raised aerospace flange
-      { r: R - 0.095, y: signY * (halfH + 0.036), lit: 0.12 },
-      { r: R - 0.055, y: signY * (halfH + 0.018), lit: 0.19 },
-      { r: R - 0.015, y: signY * (halfH + 0.005), lit: 0.28 },
-      { r: R + 0.004, y: signY * (halfH + 0.000), lit: 0.48 }, // subtle crisp hairline lip right at the glass
-      { r: R + 0.035, y: signY * (halfH - 0.004), lit: 0.10 },
-    ];
-    const pos = [], col = [], idx = [];
-    for (let p = 0; p < profile.length; p++) {
-      const { r, y, lit } = profile[p];
-      const v = 0.03 + lit * (signY > 0 ? 0.42 : 0.30);
-      for (let i = 0; i <= segs; i++) {
-        const a = (i / segs) * Math.PI * 2;
-        pos.push(Math.sin(a) * r, y, -Math.cos(a) * r);
-        col.push(v * 0.96, v * 0.98, v * 1.02);
-      }
+  const innerVerts = [
+    [-topW / 2,  h / 2],
+    [ topW / 2,  h / 2],
+    [ botW / 2, -h / 2],
+    [-botW / 2, -h / 2],
+  ];
+  const outerVerts = innerVerts.map(([x, y]) => [x * 1.09, y * 1.13]);
+
+  // Solid matte-black spacecraft bulkhead wall surrounding all 4 sides of the wide window
+  const wallShape = new THREE.Shape();
+  wallShape.moveTo(-4.0, -3.0);
+  wallShape.lineTo( 4.0, -3.0);
+  wallShape.lineTo( 4.0,  3.0);
+  wallShape.lineTo(-4.0,  3.0);
+  wallShape.closePath();
+
+  const holePts = roundedPolyPoints(outerVerts, 0.11, 10);
+  const hole = new THREE.Path();
+  holePts.forEach(([x, y], i) => i ? hole.lineTo(x, y) : hole.moveTo(x, y));
+  hole.closePath();
+  wallShape.holes.push(hole);
+
+  const wallMat = new THREE.MeshStandardMaterial({
+    color: 0x040507, roughness: 0.96, metalness: 0.04
+  });
+  const wallMesh = new THREE.Mesh(new THREE.ShapeGeometry(wallShape, 1), wallMat);
+  wallMesh.position.z = 0.092;
+  g.add(wallMesh);
+
+  // Deep dead-matte dark anodized aerospace window well with subtle crisp inner chamfer lip
+  const rings = [
+    { sx: 1.092, sy: 1.132, r: 0.110, z: 0.092, lit: 0.03 },
+    { sx: 1.068, sy: 1.098, r: 0.100, z: 0.102, lit: 0.06 },
+    { sx: 1.045, sy: 1.066, r: 0.092, z: 0.084, lit: 0.11 },
+    { sx: 1.024, sy: 1.036, r: 0.084, z: 0.048, lit: 0.17 },
+    { sx: 1.008, sy: 1.012, r: 0.078, z: 0.010, lit: 0.25 },
+    { sx: 1.002, sy: 1.003, r: 0.075, z: -0.018, lit: 0.50 }, // restrained thin edge catch-light right at the glass
+    { sx: 0.997, sy: 0.996, r: 0.072, z: -0.052, lit: 0.10 },
+  ];
+  const ringPts = rings.map(rk => roundedPolyPoints(innerVerts.map(([x, y]) => [x * rk.sx, y * rk.sy]), rk.r, 10));
+  const segs = ringPts[0].length;
+  const pos = [], col = [], idx = [];
+  for (let r = 0; r < rings.length; r++) {
+    const z = rings[r].z, lit = rings[r].lit;
+    for (let i = 0; i < segs; i++) {
+      const [x, y] = ringPts[r][i];
+      pos.push(x, y, z);
+      const topCatch = THREE.MathUtils.clamp((y / (h * 0.5)) * 0.22 + 0.72, 0.35, 1.0);
+      const v = 0.03 + lit * topCatch * 0.42;
+      col.push(v * 0.96, v * 0.98, v * 1.02);
     }
-    const stride = segs + 1;
-    for (let p = 0; p < profile.length - 1; p++) {
-      for (let i = 0; i < segs; i++) {
-        const a = p * stride + i, b = a + 1, c = (p + 1) * stride + i + 1, d = (p + 1) * stride + i;
-        if (signY > 0) idx.push(a, c, b, a, d, c);
-        else idx.push(a, b, c, a, c, d);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, vertexColors: true, roughness: 0.92, metalness: 0.08, side: THREE.DoubleSide
-    });
-    return new THREE.Mesh(geo, mat);
   }
+  for (let r = 0; r < rings.length - 1; r++) {
+    for (let i = 0; i < segs; i++) {
+      const ni = (i + 1) % segs;
+      const a = r * segs + i, b = r * segs + ni, c = (r + 1) * segs + ni, d = (r + 1) * segs + i;
+      idx.push(a, c, b, a, d, c);
+    }
+  }
+  const wellGeo = new THREE.BufferGeometry();
+  wellGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  wellGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  wellGeo.setIndex(idx);
+  wellGeo.computeVertexNormals();
+  const wellMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, vertexColors: true, roughness: 0.92, metalness: 0.08, side: THREE.DoubleSide
+  });
+  g.add(new THREE.Mesh(wellGeo, wellMat));
 
-  g.add(makeCurvedBevel(1));  // upper curved bulkhead & bevel
-  g.add(makeCurvedBevel(-1)); // lower curved bulkhead & bevel
-
-  // Subtle dark-matte aerospace bolts spaced cleanly along the upper & lower curved flanges
-  const boltGeo = new THREE.CylinderGeometry(0.0055, 0.0055, 0.008, 8);
+  // Subtle dark-matte aerospace bolts along the wide flange perimeter
+  const boltGeo = new THREE.CylinderGeometry(0.0055, 0.0055, 0.006, 8);
   boltGeo.rotateX(Math.PI / 2);
   const boltMat = new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.85, metalness: 0.18 });
-  const boltCount = 36;
-  for (const signY of [1, -1]) {
-    for (let i = 0; i < boltCount; i++) {
-      const a = (i / boltCount) * Math.PI * 2;
-      const b = new THREE.Mesh(boltGeo, boltMat);
-      b.position.set(Math.sin(a) * (R - 0.114), signY * (halfH + 0.055), -Math.cos(a) * (R - 0.114));
-      b.lookAt(0, signY * (halfH + 0.055), 0);
-      g.add(b);
-    }
+  const flangePts = roundedPolyPoints(innerVerts.map(([x, y]) => [x * 1.068, y * 1.098]), 0.10, 4);
+  for (let i = 0; i < flangePts.length; i += 3) {
+    const b = new THREE.Mesh(boltGeo, boltMat);
+    b.position.set(flangePts[i][0], flangePts[i][1], 0.104);
+    g.add(b);
   }
 
-  // Continuous curved cylindrical fused-silica panoramic glass (tiled cleanly around the 360° ring)
-  glassTex.wrapS = THREE.RepeatWrapping;
-  glassTex.repeat.set(4, 1);
-  const glassGeo = new THREE.CylinderGeometry(R + 0.012, R + 0.012, halfH * 2.01, segs, 1, true);
-  const glassMat = new THREE.MeshBasicMaterial({
-    map: glassTex, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.BackSide
-  });
-  g.add(new THREE.Mesh(glassGeo, glassMat));
+  // Wide panoramic fused-silica glass (with natural micro-speckle clusters & fine scratches)
+  const gPts = roundedPolyPoints(innerVerts, 0.075, 10);
+  const gShape = new THREE.Shape();
+  gPts.forEach(([x, y], i) => i ? gShape.lineTo(x, y) : gShape.moveTo(x, y));
+  gShape.closePath();
+  const gGeo = new THREE.ShapeGeometry(gShape);
+  const gPos = gGeo.attributes.position;
+  const uvs = [];
+  for (let i = 0; i < gPos.count; i++) {
+    uvs.push(gPos.getX(i) / botW + 0.5, gPos.getY(i) / h + 0.5);
+  }
+  gGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  glassMesh = new THREE.Mesh(gGeo, new THREE.MeshBasicMaterial({
+    map: glassTex, transparent: true, opacity: 0.85, depthWrite: false
+  }));
+  glassMesh.position.z = -0.025;
+  g.add(glassMesh);
 
+  g.position.set(0, 0, -0.88);
   return g;
 }
 
-cupolaGroup.add(buildPanoramicRingWindow());
+cupolaGroup.add(buildWideFramedWindow());
 cupolaGroup.visible = I.frameOn;
 I.setCupola = (v) => { cupolaGroup.visible = v; };
+
+// Exact 3D hit-test against the window glass pane so dragging inside the glass pans Earth/aurora
+// while dragging on the dark spacecraft bulkhead/frame tilts the spacecraft window itself
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+I.hitWindow = (clientX, clientY) => {
+  if (!cupolaGroup.visible || !glassMesh) return true;
+  ndc.set((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, cam);
+  return raycaster.intersectObject(glassMesh, false).length > 0;
+};
 
 /* =========================================================================
    RESTRAINED MATTE LIGHTING INSIDE THE CUPOLA (no neon cyberpunk glare!)
@@ -635,10 +712,10 @@ I.draw = () => {
   const v = I.view, S = I.S;
   cam.fov = v.fov * 180 / Math.PI;
   cam.updateProjectionMatrix();
-  // Rotate smoothly inside the 360° wraparound panoramic spacecraft ring window
+  // Rotate spacecraft window smoothly when user drags the dark spacecraft frame
   cam.rotation.set(
-    BASE_PITCH + (v.pitch - BASE_PITCH) * 0.25,
-    v.yaw,
+    BASE_PITCH + (v.pitch - BASE_PITCH) * 0.55,
+    v.yaw * 0.55,
     0
   );
 
