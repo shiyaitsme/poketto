@@ -739,10 +739,10 @@ function buildCabinWallAndBevel() {
 
   // Outer cabin wall plane with oval hole (deep dark matte cabin interior)
   const wallShape = new THREE.Shape();
-  wallShape.moveTo(-2.4, -1.8);
-  wallShape.lineTo(2.4, -1.8);
-  wallShape.lineTo(2.4, 1.8);
-  wallShape.lineTo(-2.4, 1.8);
+  wallShape.moveTo(-40, -40);
+  wallShape.lineTo(40, -40);
+  wallShape.lineTo(40, 40);
+  wallShape.lineTo(-40, 40);
   wallShape.closePath();
 
   const outerRim = ovalPoints(rx0 + 0.068, ry0 + 0.072, 96, 2.45);
@@ -758,6 +758,14 @@ function buildCabinWallAndBevel() {
   const wallMesh = new THREE.Mesh(wallGeo, wallMat);
   wallMesh.position.z = 0.095;
   g.add(wallMesh);
+
+  // Closed cabin shell (ceiling, floor, side walls, rear) behind the window wall, so looking up or
+  // sideways shows dark cabin instead of open sky. The face on the window wall is left out.
+  const shellMat = new THREE.MeshStandardMaterial({ color: 0x050608, roughness: 0.95, metalness: 0.0, side: THREE.BackSide });
+  const shell = new THREE.Mesh(new THREE.BoxGeometry(8, 8, 4),
+    [shellMat, shellMat, shellMat, shellMat, shellMat, new THREE.MeshBasicMaterial({ visible: false })]);
+  shell.position.z = 0.095 + 2.0;
+  g.add(shell);
 
   // Multi-ring lofted 3D bevel tunnel (from outer moulded trim ring -> deep inner recess -> glass seal)
   const rings = [
