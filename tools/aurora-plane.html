@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>飞机 · 从舷窗看极光</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+  :root { --fg: #e9e6f2; --dim: rgba(233,230,242,.55); --glow: rgba(90,255,150,0); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { color: var(--fg); font-family: "Cormorant Garamond", Georgia, "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", serif; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
+  canvas.drag { cursor: grabbing; }
+  #frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity .8s; }
+  #frame.off { opacity: 0; }
+  .mark { position: absolute; top: 20px; left: 24px; margin: 0; pointer-events: none; font-size: 13px; letter-spacing: .18em; color: var(--dim); line-height: 1.6; z-index: 2; }
+  .mark b { font-weight: 500; color: var(--fg); }
+  .modes { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px; border-radius: 999px; z-index: 2;
+    background: rgba(10,8,20,.45); border: 1px solid rgba(233,230,242,.18); backdrop-filter: blur(6px); }
+  .modes a { color: var(--dim); text-decoration: none; font-size: 13px; letter-spacing: .1em; padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
+  .modes a[aria-current="page"] { color: var(--fg); background: rgba(233,230,242,.14); }
+  .modes a:hover { color: var(--fg); }
+  .tools { position: absolute; top: 14px; right: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; opacity: .85; max-width: calc(50% - 280px); z-index: 2; }
+  .tools button { font: inherit; font-size: 13px; letter-spacing: .08em; color: var(--fg); background: none; border: 0; padding: 8px 8px; cursor: pointer; white-space: nowrap; }
+  .tools button[aria-pressed="true"] { color: #f3b6e6; }
+  .hint { position: absolute; left: 0; right: 0; bottom: 18px; margin: 0; text-align: center; font-size: 13px; letter-spacing: .1em; color: var(--fg); z-index: 2;
+    text-shadow: 0 0 16px #000; pointer-events: none; opacity: 0; transition: opacity 1.2s; }
+  .hint.on { opacity: .85; }
+  .hint span { color: var(--dim); }
+  .note { position: absolute; left: 24px; bottom: 16px; margin: 0; max-width: 440px; font-size: 12px; line-height: 1.7; letter-spacing: .05em; color: var(--dim); z-index: 2;
+    pointer-events: none; opacity: 0; transition: opacity 1.2s; text-shadow: 0 0 12px #000; }
+  .note.on { opacity: .95; }
+  .shutter { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .5s ease-out; z-index: 3; }
+  .shutter.on { opacity: .35; transition: none; }
+  .fallback { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; }
+  .fallback[hidden] { display: none; }
+  @media (max-width: 860px) { .modes { top: auto; bottom: 44px; } .tools { max-width: none; } }
+</style>
+</head>
+<body>
+<canvas id="iss" tabindex="0" aria-label="Looking out of an airliner window at the aurora above the clouds. 从飞机舷窗看云层上方的极光。"></canvas>
+<svg id="frame" aria-hidden="true"></svg>
+<p class="mark"><b>在地球另一端，和极光共振</b> · 飞机 Plane</p>
+<nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a><a href="/tools/aurora-plane.html" aria-current="page">飞机 Plane</a><a href="/tools/aurora-iss.html">空间站 Station</a><a href="/tools/aurora-moon.html">月球 Moon</a></nav>
+<div class="tools"><button type="button" id="winBtn" aria-pressed="true" title="Show or hide the window frame 显示或隐藏舷窗 (H)">舷窗 Window</button><button type="button" id="filmBtn" title="Save the view out of the window, no frame or text 保存纯画面 (P)">胶片 Film</button><button type="button" id="noteBtn" title="What am I looking at 这是什么">说明 ?</button><button type="button" id="invBtn" aria-pressed="false" title="Turn the other way when you drag 拖动方向反过来">视角反转 Invert</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button></div>
+<p class="hint on" id="hint">拖动或双指滑动 <span>抬头看</span> · 按住空格再松开 <span>引发亚暴</span></p>
+<p class="note" id="note">你坐在约 11 公里高的客机里，往北看。云层在你脚下，约 8 公里高，被月光照成灰蓝色；极光在你头顶上方 100 到 300 公里，比你高十倍以上，所以它不会因为你飞得高就变近，只是少了云和城市灯光的遮挡。这是一条真实存在的高纬度航线：沿北纬 65 度往西，从挪威海岸飞向冰岛，云缝里偶尔露出的灯光来自真实的夜间灯光地图。翼尖那盏绿灯是右侧航行灯，白光一闪一闪的是防撞频闪灯。</p>
+<div class="shutter" id="shutter" aria-hidden="true"></div>
+<div class="fallback" id="fallback" hidden><p>这个浏览器打不开 WebGL2。<br><i>WebGL2 is not available in this browser.</i></p></div>
+
+<script>
+(() => {
+const $ = (id) => document.getElementById(id);
+const q = location.search, test = /[?&]test\b/.test(q);
+const cv = $('iss');
+const gl = cv.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
+if (!gl) { $('fallback').hidden = false; return; }
+
+/* ---- the whole view is one ray-traced shader, in kilometres:
+   you are in an airliner 11 km up, looking north; a cloud deck lies at 8 km; the aurora is 95 to 330 km up, far above you;
+   the wing (in metres) reaches out below the window. ---- */
+const VS = `#version 300 es
+in vec2 p; out vec2 vUv; void main(){ vUv = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`;
+const FS = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uNight;
+uniform vec2 uRes; uniform float T, uTm, uTrav, uYaw, uPitch, uFov, uSub, uHold, uLife;
+const float R = 6371., H = 11.;
+const vec3 C = vec3(0., -6382., 0.);
+float h11(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
+float h21(vec2 p){ p = mod(p, 289.); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h11(i), h11(i + 1.), f); }
+float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++){ s += a * n2(p); p = p * 2.03 + vec2(5.2, 1.3); a *= .5; } return s; }
+float sst(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
+vec2 sph(vec3 ro, vec3 rd, float r){ vec3 oc = ro - C; float b = dot(oc, rd), c = dot(oc, oc) - r * r, h = b * b - c; if (h < 0.) return vec2(-1.); h = sqrt(h); return vec2(-b - h, -b + h); }
+// a point on the globe -> km east (x) and km north (z) of where the plane started; you fly west
+vec2 surf(vec3 p){ vec3 d = normalize(p - C); return vec2(R * atan(d.x, d.y) + uTrav, -R * atan(d.z, d.y)); }
+
+// the curtains: east-west arcs 150-450 km north of you; in a substorm they surge south, over your head
+float zc(float x, float k){
+  return 240. + k * 95.
+    + 110. * sin(x * .0024 + k * 2.1 + uTm * .05)
+    + 45. * sin(x * .0071 - k * 1.3 - uTm * .09)
+    + 90. * (n1(x * .002 + k * 9. + uTm * .03) - .5)
+    + uSub * (60. * sin(x * .012 - uTm * .6 + k * 2.) - 210. + k * 40.)
+    + uHold * 40.;
+}
+vec3 aurora(vec3 ro, vec3 rd, float dither){
+  if (rd.y < -.03) return vec3(0.);
+  vec2 a = sph(ro, rd, R + 330.), b = sph(ro, rd, R + 92.);
+  float t0 = max(b.y, 0.), t1 = a.y;
+  const int N = 56;
+  float dt = (t1 - t0) / float(N);
+  vec3 acc = vec3(0.);
+  for (int i = 0; i < N; i++){
+    vec3 p = ro + rd * (t0 + (float(i) + dither) * dt);
+    float h = length(p - C) - R;
+    vec2 s = surf(p);
+    float dens = 0., red = 0.;
+    for (int k = 0; k < 3; k++){
+      float fk = float(k);
+      float d = s.y - zc(s.x, fk) - (h - 110.) * .18;
+      float w = (9. + .06 * (h - 100.) + 6. * n1(s.x * .02 + fk * 5.)) * (1. - .3 * uHold);
+      float sheet = exp(-d * d / (2. * w * w)) + .12 * exp(-abs(d) / (w * 2.5));
+      float rays = .3 + 1.2 * pow(n1(s.x * .19 + fk * 17. + uTm * .25), 1.8) * (1. + uSub);
+      float act = sst(.4, .85, n1(s.x * .0014 + 3. + fk + uTm * .012));
+      float lb = 100. + 8. * n1(s.x * .03 + fk * 3.) - 8. * uSub;
+      float vert = sst(lb - 3., lb + 5., h) * exp(-max(h - lb, 0.) / (40. + 25. * uSub));
+      dens += sheet * vert * (1. - .25 * fk) * (.15 + .5 * act + .5 * uSub) * rays;
+      red += exp(-d * d / (8. * w * w)) * sst(160., 220., h) * (1. - sst(300., 330., h)) * (.05 + .9 * act * act + .6 * uSub) * (1. - .3 * fk);
+    }
+    acc += (vec3(.22, 1., .40) * dens + vec3(1., .12, .45) * red * .08) * dt;
+  }
+  return acc * .0075 * (.35 + .9 * uLife) * (1. + 1.1 * uSub);
+}
+float stars(vec3 rd){
+  float lat = asin(clamp(rd.y, -1., 1.)), lon = atan(rd.z, rd.x), s = 0.;
+  float rows = 420., cell = 1.5708 / rows, fl = lat / cell, ri = floor(fl);
+  float cols = max(6., floor(rows * 4. * cos((ri + .5) / rows * 1.5708)));
+  float fc = (lon / 6.2832 + .5) * cols, ci = floor(fc);
+  vec2 id = vec2(ri, ci), c = vec2(.2 + .6 * h21(id + 7.), .2 + .6 * h21(id + 13.));
+  if (h21(id) < .03){
+    vec2 f = (vec2(fract(fl), fract(fc)) - c) * vec2(cell, 6.2832 / cols * cos(lat));
+    float px = uFov / uRes.y * .6;
+    s = exp(-dot(f, f) / (2. * px * px)) * (.03 + .9 * pow(h21(id + 3.), 7.));
+  }
+  return s;
+}
+// how much aurora is up there now: it lights the cloud tops and the wing
+float glow(){ return (.03 + .05 * uLife) * (1. + 2.2 * uSub); }
+// the real Earth at night (NASA Black Marble 2012). You fly west along 65N, from the Norwegian coast out over the Norwegian Sea towards Iceland
+vec3 lightsAt(vec2 s){
+  float lat = 65.3 + s.y / 111.2, lon = 14. + s.x / (111.2 * cos(radians(lat)));
+  vec3 tg = texture(uNight, vec2(fract((lon + 130.) / 180.), (72. - lat) / 36.), .5).rgb;
+  float c = pow(max(tg.r - .6 * tg.b, 0.), 2.2);
+  return mix(vec3(1., .42, .14), vec3(1., .8, .6), sst(.2, .8, c * 6.)) * c * 7.;
+}
+// below you, the cloud deck at ~8 km: moonlit, tinted by the aurora, with gaps where the ground shows
+vec3 below(vec3 ro, vec3 rd){
+  vec2 ch = sph(ro, rd, R + 8.);
+  float tc = ch.x;
+  vec3 p = ro + rd * tc;
+  vec2 s = surf(p);
+  float big = fbm(s * .012 + vec2(4., 1.)), det = fbm(s * .09 + vec2(uTm * .01, 0.));
+  float cov = sst(.36, .52, big * .75 + det * .35);
+  vec3 g = vec3(.001, .0015, .004);
+  vec2 gh = sph(ro, rd, R);
+  if (gh.x > 0.){ vec2 sg = surf(ro + rd * gh.x); g += lightsAt(sg) * (1. - .7 * sst(.3, .5, big)); }   // through the gaps, a little softened
+  float lit = .55 + .45 * det;
+  vec3 cl = vec3(.028, .034, .052) * lit + vec3(.22, 1., .42) * glow() * .22 * (.5 + det);
+  vec3 col = mix(g, cl, cov);
+  float fog = 1. - exp(-tc / 260.);
+  return mix(col, vec3(.008, .012, .026) + vec3(.22, 1., .42) * glow() * .12, fog);
+}
+vec3 sky(vec3 rd){
+  float e = max(rd.y, 0.);
+  vec3 c = mix(vec3(.004, .007, .02), vec3(.010, .018, .040), exp(-e * 9.));   // the deep blue band along the horizon, in the moonlight
+  return c + vec3(.92, .94, 1.) * stars(rd) * (1. - exp(-e * 25.)) * .9;
+}
+// the wing, in metres around your eye. Flying west, looking north out of a right-hand window: it reaches out and sweeps back to the right
+const vec3 TIP = vec3(8.6, -.6, -28.);
+float wingHit(vec3 rd, out vec3 n, out vec2 uvw){
+  float best = 1e9;
+  float den = rd.y + .1 * rd.z;
+  if (den < 0.){
+    float t = -3.4 / den; vec3 p = rd * t; float zz = -p.z;
+    if (zz > 3. && zz < 28.){
+      float f = (zz - 3.) / 25., le = mix(-16., 7.6, f), te = mix(-3., 10., f);
+      if (p.x > le && p.x < te){ best = t; n = normalize(vec3(0., 1., -.1)); uvw = vec2((p.x - le) / (te - le), f); }
+    }
+  }
+  if (rd.z < 0.){                                        // the winglet at the tip, standing up
+    float t = 28. / -rd.z; vec3 p = rd * t;
+    float f = (p.y + .6) / 2.2;
+    if (t < best && f > 0. && f < 1.){
+      float le = mix(7.6, 9.4, f), te = mix(10., 10.4, f);
+      if (p.x > le && p.x < te){ best = t; n = vec3(0., 0., 1.); uvw = vec2((p.x - le) / (te - le), 1. + f); }
+    }
+  }
+  return best;
+}
+void main(){
+  vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
+  float f = tan(uFov * .5) * 2.;
+  vec3 rd = normalize(vec3(uv * f, -1.));
+  float cp = cos(uPitch), sp = sin(uPitch), cy = cos(uYaw), sy = sin(uYaw);
+  rd = vec3(rd.x, rd.y * cp - rd.z * sp, rd.y * sp + rd.z * cp);
+  rd = vec3(rd.x * cy + rd.z * sy, rd.y, -rd.x * sy + rd.z * cy);
+  vec3 ro = vec3(0.);
+  float dither = h21(gl_FragCoord.xy + fract(T) * 17.);
+  float strobe = step(fract(T / 1.3), .05) + step(abs(fract(T / 1.3) - .12), .025);   // the double white flash
+  vec3 n; vec2 w;
+  float tw = wingHit(rd, n, w);
+  vec3 col;
+  if (tw < 1e8){
+    vec3 p = rd * tw;
+    float g = glow();
+    vec3 refl = reflect(rd, n);
+    float fr = .04 + .5 * pow(1. - max(dot(-rd, n), 0.), 5.);
+    vec3 env = vec3(.22, 1., .42) * g * 1.6 * sst(-.05, .4, refl.y) + vec3(.03, .05, .1);   // it mirrors the green sky above it
+    float panel = 1. - .18 * (1. - sst(.0, .02, abs(w.x - .58))) * step(w.y, 1.) - .12 * (1. - sst(.0, .015, abs(w.x - .82))) * step(w.y, 1.)
+                     - .15 * (1. - sst(.0, .01, abs(fract(w.y * 5. + w.x * .3) - .5) - .48)) * step(w.y, 1.) * step(.58, w.x);   // a few panel seams and the flaps
+    float shade = mix(.35, 1., sst(.0, .5, w.y));                                         // darker towards the body, out of the moonlight
+    vec3 diff = (vec3(.09, .105, .15) + vec3(.22, 1., .42) * g * .35) * .55 * shade * panel;
+    float dl = length(p - TIP);
+    diff += vec3(1.) * strobe * 2.5 * exp(-dl / 2.5) + vec3(.1, 1., .3) * .05 * exp(-dl / 1.2);
+    diff += vec3(.12, .15, .22) * (1. - sst(.0, .06, w.x)) * step(w.y, 1.) * .5;     // the rounded leading edge catches the moonlight
+    diff *= 1. - .4 * sst(.85, 1., w.x) * step(w.y, 1.);
+    col = diff + env * fr;
+  } else if (rd.y < -.035){
+    col = below(ro, rd);
+  } else {
+    col = sky(rd);
+    vec2 ch = sph(ro, rd, R + 8.);
+    if (ch.x > 0.) col = below(ro, rd);
+  }
+  if (!(tw < 1e8)) col += aurora(ro, rd, dither);
+  // the lights on the wingtip: a steady green, and the white strobe with its star of glare on the glass
+  vec3 L = normalize(TIP + vec3(.3, .1, 0.));
+  float ang = acos(clamp(dot(rd, L), -1., 1.)) / (uFov / uRes.y);
+  vec2 sd = vec2(dot(rd - L, normalize(cross(L, vec3(0, 1, 0)))), (rd - L).y) / (uFov / uRes.y);
+  col += vec3(.2, 1., .35) * (.9 * exp(-ang * ang / 3.) + .04 * exp(-ang / 6.));
+  col += vec3(1., .97, .92) * strobe * (6. * exp(-ang * ang / 4.) + .5 * exp(-ang / 14.) + .25 * exp(-abs(sd.y) * .6 - abs(sd.x) / 90.) + .25 * exp(-abs(sd.x) * .6 - abs(sd.y) / 90.));
+  col = 1. - exp(-col * 1.25);
+  col = pow(col, vec3(1. / 1.8));
+  col += (h21(gl_FragCoord.xy + fract(T * 7.) * 91.) - .5) * .014;
+  o = vec4(col, 1.);
+}`;
+
+function sh(t, s) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = {}; ['uNight', 'uRes', 'T', 'uTm', 'uTrav', 'uYaw', 'uPitch', 'uFov', 'uSub', 'uHold', 'uLife'].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
+// the night map: a black 1x1 until the picture arrives, so the page never waits on it
+const nightTex = gl.createTexture();
+gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, nightTex);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([2, 3, 10]));
+{ const im = new Image(); im.onload = () => {
+  gl.bindTexture(gl.TEXTURE_2D, nightTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
+  gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}; im.src = '/assets/planets/night-north.jpg'; }
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.useProgram(prog); gl.uniform1i(U.uNight, 0);
+
+/* ---- the window: an airliner's cabin window, rounded, set in the plastic wall, with the blind pushed up into its slot, a little frost along the bottom and the breather hole. SVG, so never in a saved picture. ---- */
+const svg = $('frame');
+function rpath(P, rr) {
+  let d = '';
+  for (let i = 0; i < P.length; i++) {
+    const a = P[(i + P.length - 1) % P.length], b = P[i], c = P[(i + 1) % P.length];
+    const u = [a[0] - b[0], a[1] - b[1]], v = [c[0] - b[0], c[1] - b[1]], lu = Math.hypot(...u), lv = Math.hypot(...v);
+    const r = Math.min(rr, lu * .45, lv * .45);
+    const p1 = [b[0] + u[0] / lu * r, b[1] + u[1] / lu * r], p2 = [b[0] + v[0] / lv * r, b[1] + v[1] / lv * r];
+    d += (i ? 'L' : 'M') + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + 'Q' + b[0].toFixed(1) + ' ' + b[1].toFixed(1) + ' ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
+  }
+  return d + 'Z';
+}
+function drawFrame() {
+  const w = innerWidth, h = innerHeight, cx = w * .5, cy = h * .5;
+  // a cabin window: a tall rounded shape, cut through the beige plastic wall; the blind is pushed up into its slot
+  const hh = h * .88, ww = Math.min(w * .78, hh * 1.05), r = Math.min(ww, hh) * .36;
+  const x0 = cx - ww / 2, y0 = cy - hh / 2, u = hh / 1000;
+  const rr = (k, rad) => { const W = ww * k, Hh = hh * k; return `M${cx - W / 2 + rad} ${cy - Hh / 2}H${cx + W / 2 - rad}A${rad} ${rad} 0 0 1 ${cx + W / 2} ${cy - Hh / 2 + rad}V${cy + Hh / 2 - rad}A${rad} ${rad} 0 0 1 ${cx + W / 2 - rad} ${cy + Hh / 2}H${cx - W / 2 + rad}A${rad} ${rad} 0 0 1 ${cx - W / 2} ${cy + Hh / 2 - rad}V${cy - Hh / 2 + rad}A${rad} ${rad} 0 0 1 ${cx - W / 2 + rad} ${cy - Hh / 2}Z`; };
+  const pane = rr(1, r);
+  let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let marks = '';
+  for (let i = 0; i < 18; i++) { const x = x0 + ww * rnd(), y = y0 + hh * rnd(), s = u * (.8 + 2.4 * rnd() ** 3); marks += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${s.toFixed(2)}" fill="#e8eeff" fill-opacity="${(.08 + .3 * rnd()).toFixed(2)}"/>`; }
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.innerHTML = `
+  <defs>
+    <mask id="hole"><rect width="${w}" height="${h}" fill="#fff"/><path d="${pane}" fill="#000"/></mask>
+    <clipPath id="glassClip"><path d="${pane}"/></clipPath>
+    <radialGradient id="wall" cx="50%" cy="50%" r="70%"><stop offset="45%" stop-color="var(--rimTop)"/><stop offset="100%" stop-color="#050506"/></radialGradient>
+    <linearGradient id="bezel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b3c3f"/><stop offset=".5" stop-color="#1b1c1e"/><stop offset="1" stop-color="#2c2d30"/></linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="${(u * 2.2).toFixed(2)}"/></filter>
+    <filter id="vign"><feGaussianBlur stdDeviation="${(u * 26).toFixed(1)}"/></filter>
+    <filter id="frost" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${(60 / hh).toFixed(4)}" numOctaves="4" seed="9"/>
+      <feColorMatrix values="0 0 0 0 .85  0 0 0 0 .9  0 0 0 0 1  0 0 0 3 -1.9"/></filter>
+    <linearGradient id="frostFade" x1="0" y1="0" x2="0" y2="1"><stop offset=".72" stop-color="#000"/><stop offset=".97" stop-color="#fff"/></linearGradient>
+    <mask id="frostMask"><rect width="${w}" height="${h}" fill="url(#frostFade)"/></mask>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .05 0"/></filter>
+  </defs>
+  <g mask="url(#hole)">
+    <rect width="${w}" height="${h}" fill="url(#wall)"/>
+    <g filter="url(#soft)">
+      <path d="${rr(1.07, r * 1.12)}" fill="url(#bezel)"/>
+      <path d="${rr(1.035, r * 1.06)}" fill="#0b0b0c"/>
+      <rect x="${(cx - ww * .3).toFixed(1)}" y="${(y0 - hh * .055).toFixed(1)}" width="${(ww * .6).toFixed(1)}" height="${(hh * .02).toFixed(1)}" rx="${(hh * .01).toFixed(1)}" fill="#020202"/>
+    </g>
+    <rect width="${w}" height="${h}" filter="url(#grain)"/>
+  </g>
+  <g clip-path="url(#glassClip)">
+    <path d="${pane}" fill="none" stroke="#000" stroke-opacity=".8" stroke-width="${(u * 70).toFixed(1)}" filter="url(#vign)"/>
+    <g mask="url(#frostMask)"><rect width="${w}" height="${h}" filter="url(#frost)" opacity=".07"/></g>
+    <circle cx="${cx.toFixed(1)}" cy="${(y0 + hh * .93).toFixed(1)}" r="${(u * 3).toFixed(1)}" fill="#000" fill-opacity=".7" filter="url(#soft)"/>
+    <g filter="url(#soft)" opacity=".8">${marks}</g>
+  </g>`;
+}
+let frameOn = !/[?&]noframe\b/.test(q);
+function setFrame(v) { frameOn = v; svg.classList.toggle('off', !v); $('winBtn').setAttribute('aria-pressed', String(v)); }
+$('winBtn').addEventListener('click', () => setFrame(!frameOn));
+setFrame(frameOn);
+
+/* ---- looking: drag to look around, within what you could see from the window ---- */
+const deg = Math.PI / 180;
+const view = { yaw: -.15, pitch: 8 * deg, fov: 66 * deg };
+{ const p = /[?&]view=([-\d.]+)/.exec(q); if (p) view.pitch = +p[1]; const y = /[?&]yaw=([-\d.]+)/.exec(q); if (y) view.yaw = +y[1]; }
+// the same as the walk page: dragging moves the sky with your hand (natural scrolling); "Invert" flips it, and the choice is shared
+let inv = false; try { inv = localStorage.getItem('aurora-walk-look') === 'invert'; } catch (e) {}
+function setInv(v) { inv = v; $('invBtn').setAttribute('aria-pressed', String(v)); try { localStorage.setItem('aurora-walk-look', v ? 'invert' : 'grab'); } catch (e) {} }
+setInv(inv); $('invBtn').addEventListener('click', () => setInv(!inv));
+function look(dx, dy, k) {
+  k *= inv ? -1 : 1;
+  view.yaw = Math.max(-.9, Math.min(.9, view.yaw + dx * k));
+  view.pitch = Math.max(-.55, Math.min(1.25, view.pitch + dy * k));
+}
+let drag = null;
+cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); drag = [e.clientX, e.clientY]; cv.classList.add('drag'); hint(false); });
+cv.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  look(e.clientX - drag[0], e.clientY - drag[1], view.fov / innerHeight);
+  drag = [e.clientX, e.clientY];
+});
+const up = () => { drag = null; cv.classList.remove('drag'); };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+// two-finger swipe on a trackpad (or a mouse wheel) looks around too, as on the walk page
+cv.addEventListener('wheel', (e) => { if (e.ctrlKey) return; e.preventDefault(); hint(false); look(-e.deltaX, -e.deltaY, .0025 * view.fov / 1.1); }, { passive: false });
+
+/* ---- the aurora's state, the same idea as the other pages: hold Space to store energy, let go to set off a substorm ---- */
+const S = { time: test ? 40 : 0, tm: test ? 30 : 0, trav: test ? -60 : 0, hold: 0, holdT: 0, was: false, subA: 0, sub: 0, life: .7, autoT: 50 };
+{ const m = /[?&]sub=([\d.]+)/.exec(q); if (m) S.sub = S.subA = +m[1]; }
+const keys = {};
+addEventListener('keydown', (e) => {
+  keys[e.code] = true; if (e.code === 'Space') e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'KeyH') setFrame(!frameOn);
+  if (e.code === 'KeyP') film();
+  if (e.code === 'KeyF') toggleFs();
+});
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+function step(dt) {
+  const holding = !!keys.Space;
+  if (holding) { S.holdT += dt; hint(false); }
+  S.hold += ((holding ? 1 : 0) - S.hold) * Math.min(dt * (holding ? .8 : 1.5), 1);
+  if (!holding && S.was && S.holdT > .15) S.subA = Math.max(S.subA, .35 + .65 * Math.min(1, S.holdT / 2.5));
+  if (!holding) S.holdT = 0;
+  S.was = holding;
+  // left alone, the night still has its own substorms now and then
+  S.autoT -= dt; if (S.autoT < 0) { S.autoT = 70 + 90 * Math.random(); S.subA = Math.max(S.subA, .5 + .3 * Math.random()); }
+  S.subA *= Math.exp(-dt / 1.6);
+  S.sub += (S.subA - S.sub) * Math.min(dt * (S.subA > S.sub ? 2.5 : .3), 1);
+  S.life = Math.max(.25, Math.min(1, S.life + dt * (.25 * S.sub + .03 * (.7 - S.life))));
+  S.time += dt; S.tm += dt * (.6 + .9 * S.sub);
+  S.trav -= dt * .25;             // an airliner at cruise, 250 m/s, flying west
+}
+
+let hintT = 10;
+function hint(on) { $('hint').classList.toggle('on', on); hintT = on ? 10 : 0; }
+$('noteBtn').addEventListener('click', () => $('note').classList.toggle('on'));
+function toggleFs() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
+$('fsBtn').addEventListener('click', toggleFs);
+
+let scale = .6;                       // the view is soft anyway (glow, defocus); drawing fewer pixels keeps the fans quiet
+function resize() {
+  const pr = Math.min(devicePixelRatio || 1, 1) * scale;
+  cv.width = Math.round(innerWidth * pr); cv.height = Math.round(innerHeight * pr);
+  gl.viewport(0, 0, cv.width, cv.height); drawFrame();
+}
+addEventListener('resize', resize); resize();
+function render() {
+  gl.uniform2f(U.uRes, cv.width, cv.height);
+  gl.uniform1f(U.T, S.time); gl.uniform1f(U.uTm, S.tm); gl.uniform1f(U.uTrav, S.trav);
+  gl.uniform1f(U.uYaw, view.yaw); gl.uniform1f(U.uPitch, view.pitch); gl.uniform1f(U.uFov, view.fov);
+  gl.uniform1f(U.uSub, S.sub); gl.uniform1f(U.uHold, S.hold); gl.uniform1f(U.uLife, S.life);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // the frame's inner edge takes the aurora's light
+  { const a = .10 + .14 * S.life + .25 * S.sub;   // the top of the window well catches the light from outside: mostly the Earth's grey-blue, a touch of the aurora's green
+    document.documentElement.style.setProperty('--rimTop', `rgb(${Math.round(22 + 6 * a)},${Math.round(23 + 18 * a)},${Math.round(25 + 8 * a)})`); }
+}
+function film() {
+  const keep = scale; scale = Math.min(2, Math.max(1, devicePixelRatio || 1) * 1.5) / Math.min(devicePixelRatio || 1, 1); resize(); render();
+  const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+  cv.toBlob((b) => { if (b) { const a = document.createElement('a'); a.download = `plane-aurora-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`; a.href = URL.createObjectURL(b); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } }, 'image/png');
+  scale = keep; resize();
+  const s = $('shutter'); s.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => s.classList.remove('on')));
+}
+$('filmBtn').addEventListener('click', film);
+
+let last = performance.now(), lastDraw = 0, ft = 33, adaptT = 0;
+function frame(now) {
+  if (!test && now - lastDraw < 40) { requestAnimationFrame(frame); return; }
+  lastDraw = now;
+  const dt = test ? 0 : Math.min((now - last) / 1000, .1); last = now;
+  if (!document.hidden) {
+    step(dt); render();
+    if (hintT > 0) { hintT -= dt; if (hintT <= 0) hint(false); }
+    ft += (dt * 1000 - ft) * .05; adaptT += dt;
+    if (!test && adaptT > 2) { adaptT = 0; const want = ft > 48 ? scale * .85 : ft < 46 ? Math.min(.7, scale * 1.08) : scale; if (Math.abs(want - scale) > .04) { scale = Math.max(.4, want); resize(); } }
+  }
+  requestAnimationFrame(frame);
+}
+if (test) { hint(false); if (/[?&]note\b/.test(q)) $('note').classList.add('on'); }
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -21,7 +21,7 @@
   .modes a { color: var(--dim); text-decoration: none; font-size: 13px; letter-spacing: .1em; padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
   .modes a[aria-current="page"] { color: var(--fg); background: rgba(233,230,242,.14); }
   .modes a:hover { color: var(--fg); }
-  .tools { position: absolute; top: 14px; right: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; opacity: .85; max-width: calc(50% - 230px); z-index: 2; }
+  .tools { position: absolute; top: 14px; right: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; opacity: .85; max-width: calc(50% - 280px); z-index: 2; }
   .tools button { font: inherit; font-size: 13px; letter-spacing: .08em; color: var(--fg); background: none; border: 0; padding: 8px 8px; cursor: pointer; white-space: nowrap; }
   .tools button[aria-pressed="true"] { color: #f3b6e6; }
   .hint { position: absolute; left: 0; right: 0; bottom: 18px; margin: 0; text-align: center; font-size: 13px; letter-spacing: .1em; color: var(--fg); z-index: 2;
@@ -42,7 +42,7 @@
 <canvas id="iss" tabindex="0" aria-label="Looking out of a space station window at the Earth and the aurora. 从空间站舷窗看地球和极光。"></canvas>
 <svg id="frame" aria-hidden="true"></svg>
 <p class="mark"><b>在地球另一端，和极光共振</b> · 空间站 Station</p>
-<nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a><a href="/tools/aurora-iss.html" aria-current="page">空间站 Station</a><a href="/tools/aurora-moon.html">月球 Moon</a></nav>
+<nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a><a href="/tools/aurora-plane.html">飞机 Plane</a><a href="/tools/aurora-iss.html" aria-current="page">空间站 Station</a><a href="/tools/aurora-moon.html">月球 Moon</a></nav>
 <div class="tools"><button type="button" id="winBtn" aria-pressed="true" title="Show or hide the window frame 显示或隐藏舷窗 (H)">舷窗 Window</button><button type="button" id="filmBtn" title="Save the view out of the window, no frame or text 保存纯画面 (P)">胶片 Film</button><button type="button" id="noteBtn" title="What am I looking at 这是什么">说明 ?</button><button type="button" id="invBtn" aria-pressed="false" title="Turn the other way when you drag 拖动方向反过来">视角反转 Invert</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button></div>
 <p class="hint on" id="hint">拖动或双指滑动 <span>环顾</span> · 按住空格再松开 <span>引发亚暴</span></p>
 <p class="note" id="note">你在约 420 公里高的空间站里，比极光还高。下面是夜里的北半球：橙色的是城市灯光，被月光照亮的是云；绿色的帘幕从约 100 公里一直立到两三百公里，顶上那一截发红，是高层稀薄的氧原子。地球边缘那条细细的光带是大气层：橙色和绿色来自 90 公里左右的气辉，一圈淡蓝是被光照到的低层空气。空间站每秒飞 7.7 公里，所以地面一直在慢慢往后退。</p>

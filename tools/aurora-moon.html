@@ -18,7 +18,7 @@
   .modes a { color: var(--dim); text-decoration: none; font-size: 13px; letter-spacing: .1em; padding: 6px 14px; border-radius: 999px; }
   .modes a[aria-current="page"] { color: var(--fg); background: rgba(233,230,242,.14); }
   .modes a:hover { color: var(--fg); }
-  .tools { position: absolute; top: 14px; right: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; opacity: .85; max-width: calc(50% - 250px); }
+  .tools { position: absolute; top: 14px; right: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; opacity: .85; max-width: calc(50% - 300px); }
   .tools button { font: inherit; font-size: 13px; letter-spacing: .08em; color: var(--fg); background: none; border: 0; padding: 8px 8px; cursor: pointer; white-space: nowrap; }
   .tools button[aria-pressed="true"] { color: #f3b6e6; }
   .hint { position: absolute; left: 0; right: 0; bottom: 18px; margin: 0; text-align: center; font-size: 13px; letter-spacing: .1em; color: var(--fg);
@@ -39,7 +39,7 @@
 <body>
 <canvas id="moon" tabindex="0" aria-label="Standing on the Moon, looking at the Earth and its aurora. 站在月球上，看地球和它的极光。"></canvas>
 <p class="mark"><b>在地球另一端，和极光共振</b> · 月球 Moon</p>
-<nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a><a href="/tools/aurora-iss.html">空间站 Station</a><a href="/tools/aurora-moon.html" aria-current="page">月球 Moon</a></nav>
+<nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a><a href="/tools/aurora-plane.html">飞机 Plane</a><a href="/tools/aurora-iss.html">空间站 Station</a><a href="/tools/aurora-moon.html" aria-current="page">月球 Moon</a></nav>
 <div class="tools"><button type="button" id="teleBtn" aria-pressed="false" title="Zoom in on the Earth like a long lens 长焦看地球 (Z)">长焦 Tele</button><button type="button" id="fastBtn" aria-pressed="false" title="Speed up time 加快时间 (T)">时间 ×1</button><button type="button" id="filmBtn" title="Save this view as a clean picture 保存纯画面 (P)">胶片 Film</button><button type="button" id="noteBtn" title="What am I looking at 这是什么">说明 ?</button><button type="button" id="invBtn" aria-pressed="false" title="Turn the other way when you drag 拖动方向反过来">视角反转 Invert</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button></div>
 <p class="hint on" id="hint">拖动或双指滑动 <span>环顾</span> · 双指捏合 <span>拉近拉远</span> · Z <span>长焦看地球</span></p>
 <p class="note" id="note">地球挂在月球的天上几乎不动，大小是地上看月亮的 3.7 倍。夜半球上那圈绿光就是极光，离地面约 100 公里；转到边缘时，它会变成贴在地球轮廓外的一道细光。太阳在左边低处，所以地球是一弯细细的月牙，月面的影子拉得很长。没有大气，所以天是黑的，影子也是纯黑的。</p>
