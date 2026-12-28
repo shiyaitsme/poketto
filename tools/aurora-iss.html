@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>空间站 · 从舷窗看地球的极光</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+  :root { --fg: #e9e6f2; --dim: rgba(233,230,242,.55); --glow: rgba(90,255,150,0); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { color: var(--fg); font-family: "Cormorant Garamond", Georgia, "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", serif; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
+  canvas.drag { cursor: grabbing; }
+  #frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity .8s; }
+  #frame.off { opacity: 0; }
+  .mark { position: absolute; top: 20px; left: 24px; margin: 0; pointer-events: none; font-size: 13px; letter-spacing: .18em; color: var(--dim); line-height: 1.6; z-index: 2; }
+  .mark b { font-weight: 500; color: var(--fg); }
+  .modes { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px; border-radius: 999px; z-index: 2;
+    background: rgba(10,8,20,.45); border: 1px solid rgba(233,230,242,.18); backdrop-filter: blur(6px); }
+  .modes a { color: var(--dim); text-decoration: none; font-size: 13px; letter-spacing: .1em; padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
+  .modes a[aria-current="page"] { color: var(--fg); background: rgba(233,230,242,.14); }
+  .modes a:hover { color: var(--fg); }
+  .tools { position: absolute; top: 14px; right: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; opacity: .85; max-width: calc(50% - 230px); z-index: 2; }
+  .tools button { font: inherit; font-size: 13px; letter-spacing: .08em; color: var(--fg); background: none; border: 0; padding: 8px 8px; cursor: pointer; white-space: nowrap; }
+  .tools button[aria-pressed="true"] { color: #f3b6e6; }
+  .hint { position: absolute; left: 0; right: 0; bottom: 18px; margin: 0; text-align: center; font-size: 13px; letter-spacing: .1em; color: var(--fg); z-index: 2;
+    text-shadow: 0 0 16px #000; pointer-events: none; opacity: 0; transition: opacity 1.2s; }
+  .hint.on { opacity: .85; }
+  .hint span { color: var(--dim); }
+  .note { position: absolute; left: 24px; bottom: 16px; margin: 0; max-width: 440px; font-size: 12px; line-height: 1.7; letter-spacing: .05em; color: var(--dim); z-index: 2;
+    pointer-events: none; opacity: 0; transition: opacity 1.2s; text-shadow: 0 0 12px #000; }
+  .note.on { opacity: .95; }
+  .shutter { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .5s ease-out; z-index: 3; }
+  .shutter.on { opacity: .35; transition: none; }
+  .fallback { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; }
+  .fallback[hidden] { display: none; }
+  @media (max-width: 860px) { .modes { top: auto; bottom: 44px; } .tools { max-width: none; } }
+</style>
+</head>
+<body>
+<canvas id="iss" tabindex="0" aria-label="Looking out of a space station window at the Earth and the aurora. 从空间站舷窗看地球和极光。"></canvas>
+<svg id="frame" aria-hidden="true"></svg>
+<p class="mark"><b>在地球另一端，和极光共振</b> · 空间站 Station</p>
+<nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a><a href="/tools/aurora-iss.html" aria-current="page">空间站 Station</a><a href="/tools/aurora-moon.html">月球 Moon</a></nav>
+<div class="tools"><button type="button" id="winBtn" aria-pressed="true" title="Show or hide the window frame 显示或隐藏舷窗 (H)">舷窗 Window</button><button type="button" id="filmBtn" title="Save the view out of the window, no frame or text 保存纯画面 (P)">胶片 Film</button><button type="button" id="noteBtn" title="What am I looking at 这是什么">说明 ?</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button></div>
+<p class="hint on" id="hint">拖动 <span>环顾</span> · 按住空格再松开 <span>引发亚暴</span></p>
+<p class="note" id="note">你在约 420 公里高的空间站里，比极光还高。下面是夜里的北半球：橙色的是城市灯光，被月光照亮的是云；绿色的帘幕从约 100 公里一直立到两三百公里，顶上那一截发红，是高层稀薄的氧原子。地球边缘那条细细的光带是大气层：橙色和绿色来自 90 公里左右的气辉，一圈淡蓝是被光照到的低层空气。空间站每秒飞 7.7 公里，所以地面一直在慢慢往后退。</p>
+<div class="shutter" id="shutter" aria-hidden="true"></div>
+<div class="fallback" id="fallback" hidden><p>这个浏览器打不开 WebGL2。<br><i>WebGL2 is not available in this browser.</i></p></div>
+
+<script>
+(() => {
+const $ = (id) => document.getElementById(id);
+const q = location.search, test = /[?&]test\b/.test(q);
+const cv = $('iss');
+const gl = cv.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
+if (!gl) { $('fallback').hidden = false; return; }
+
+/* ---- the whole view is one ray-traced shader, in kilometres:
+   you are 420 km up; the Earth (6371 km) is below you; the aurora is a shell of curtains 95 to 330 km up,
+   a few hundred km to the north; a thin airglow layer sits at 90 to 100 km; the night side is lit only by the Moon, the cities and the aurora. ---- */
+const VS = `#version 300 es
+in vec2 p; out vec2 vUv; void main(){ vUv = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`;
+const FS = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform vec2 uRes; uniform float T, uTm, uTrav, uYaw, uPitch, uFov, uSub, uHold, uLife;
+const float R = 6371., H = 420.;
+const vec3 C = vec3(0., -6791., 0.);
+float h11(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
+float h21(vec2 p){ p = mod(p, 289.); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h11(i), h11(i + 1.), f); }
+float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++){ s += a * n2(p); p = p * 2.03 + vec2(5.2, 1.3); a *= .5; } return s; }
+float sst(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
+vec2 sph(vec3 ro, vec3 rd, float r){ vec3 oc = ro - C; float b = dot(oc, rd), c = dot(oc, oc) - r * r, h = b * b - c; if (h < 0.) return vec2(-1.); h = sqrt(h); return vec2(-b - h, -b + h); }
+// a point near the north of the globe -> km east (x) and km north (z) along the surface; you fly east
+vec2 surf(vec3 p){ vec3 d = normalize(p - C); return vec2(R * atan(d.x, d.y) + uTrav, -R * atan(d.z, d.y)); }
+
+// the curtains: the oval runs east-west 500-900 km north of the ground track, folding, with a few parallel arcs
+float zc(float x, float k){
+  return 620. + k * 85.
+    + 150. * sin(x * .0021 + k * 2.1 + uTm * .05)
+    + 55. * sin(x * .0064 - k * 1.3 - uTm * .09)
+    + 110. * (n1(x * .0018 + k * 9. + uTm * .03) - .5)
+    + uSub * (70. * sin(x * .011 - uTm * .6 + k * 2.) + (k - 1.) * 60.)    // substorm: the arcs fold and spread
+    - uHold * 60.;                                                            // growth phase: they drift equatorward and thin
+}
+vec3 aurora(vec3 ro, vec3 rd, float tg, float dither){
+  vec2 a = sph(ro, rd, R + 330.);
+  if (a.y < 0.) return vec3(0.);
+  vec2 b = sph(ro, rd, R + 92.);
+  float t0 = max(a.x, 0.), t1 = b.x > 0. ? b.x : a.y;
+  if (tg > 0.) t1 = min(t1, tg);
+  const int N = 72;
+  float dt = (t1 - t0) / float(N);
+  vec3 acc = vec3(0.);
+  for (int i = 0; i < N; i++){
+    vec3 p = ro + rd * (t0 + (float(i) + dither) * dt);
+    float h = length(p - C) - R;
+    vec2 s = surf(p);
+    float dens = 0., red = 0.;
+    for (int k = 0; k < 3; k++){
+      float fk = float(k);
+      float d = s.y - zc(s.x, fk) - (h - 110.) * .18;                           // lean along the field lines
+      float w = (5. + .045 * (h - 100.) + 4. * n1(s.x * .02 + fk * 5.)) * (1. - .3 * uHold);
+      float sheet = exp(-d * d / (2. * w * w)) + .10 * exp(-abs(d) / (w * 2.5));
+      float rays = .35 + 1.1 * pow(n1(s.x * .21 + fk * 17. + uTm * .25), 1.8) * (1. + uSub);   // vertical rays
+      float pat = sst(.25, .65, n1(s.x * .0035 + fk * 5. + uTm * .04));       // brighter and fainter stretches
+      float lb = 102. + 8. * n1(s.x * .03 + fk * 3.) - 10. * uSub;            // ragged lower border, lower in a substorm
+      float vert = sst(lb - 3., lb + 5., h) * exp(-max(h - lb, 0.) / (38. + 25. * uSub));
+      float amp = (1. - .25 * fk) * (.35 + .9 * pat) * rays;
+      dens += sheet * vert * amp;
+      float wr = w * 2.2, sr = exp(-d * d / (2. * wr * wr));
+      red += sr * sst(170., 230., h) * (1. - sst(290., 330., h)) * (.4 + .6 * pat) * (1. - .3 * fk);   // the red tops
+    }
+    acc += (vec3(.30, 1., .48) * dens + vec3(1., .22, .40) * red * .05) * dt;
+  }
+  return acc * .0042 * (.35 + .9 * uLife) * (1. + 1.3 * uSub);
+}
+// how much aurora stands above a point on the ground: it lights the clouds and snow under it
+float column(vec2 s){
+  float c = 0.;
+  for (int k = 0; k < 3; k++){ float d = s.y - zc(s.x, float(k)); c += exp(-d * d / 4000.) * (1. - .25 * float(k)); }
+  return c;
+}
+vec3 ground(vec3 p, vec3 rd){
+  vec2 s = surf(p);
+  vec3 n = normalize(p - C);
+  float land = sst(.47, .53, fbm(s * .0011 + vec2(3., 7.)));
+  float coast = 1. - abs(land - .5) * 2.;
+  float cl = fbm(s * .0042 + vec2(uTm * .002, 0.)), cloud = sst(.58, .84, cl) * (.7 + .3 * n2(s * .03));
+  vec3 base = mix(vec3(.004, .007, .016), vec3(.010, .011, .014), land);
+  // cities: a cell grid, with bigger towns where the land is "busy"; they glow through thin cloud
+  vec2 g = s / 14., gi = floor(g), gf = fract(g);
+  float lights = 0.;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){
+    vec2 c = gi + vec2(i, j);
+    float r = h21(c), busy = sst(.45, .75, fbm(c * .05 + 11.));
+    if (r > .72 - .30 * busy){
+      vec2 o = vec2(h21(c + 3.), h21(c + 7.)) + vec2(i, j) - gf;
+      float sz = .06 + .25 * pow(h21(c + 5.), 4.) * (1. + busy);
+      lights += exp(-dot(o, o) / (sz * sz)) * (.3 + .7 * h21(c + 9.));
+    }
+  }
+  lights *= land * (1. - .85 * cloud);
+  vec3 col = base + vec3(1., .55, .22) * lights * 1.3;
+  float moon = .022 * (.6 + .4 * dot(n, normalize(vec3(.4, 1., .3))));
+  col = mix(col, vec3(.55, .55, .75) * moon * 2.2, cloud);                       // moonlit cloud tops
+  col += vec3(.20, .95, .45) * column(s) * (.012 + .035 * cloud) * (.35 + .9 * uLife) * (1. + uSub);   // the aurora's own light on the ground
+  return col;
+}
+// path length through a thin shell (r0..r1) along the ray, first crossing only if the ray hits the ground
+float shellPath(vec3 ro, vec3 rd, float r0, float r1, bool hit){
+  vec3 oc = ro - C; float tc = -dot(oc, rd); float b2 = dot(oc, oc) - tc * tc;
+  float L1 = sqrt(max(r1 * r1 - b2, 0.)), L0 = sqrt(max(r0 * r0 - b2, 0.));
+  if (tc < 0.) return 0.;
+  return hit ? (L1 - L0) : 2. * (L1 - L0);
+}
+float stars(vec3 rd){
+  float lat = asin(clamp(rd.y, -1., 1.)), lon = atan(rd.z, rd.x), s = 0.;
+  float rows = 420., cell = 1.5708 / rows, fl = lat / cell, ri = floor(fl);
+  float cols = max(6., floor(rows * 4. * cos((ri + .5) / rows * 1.5708)));
+  float fc = (lon / 6.2832 + .5) * cols, ci = floor(fc);
+  vec2 id = vec2(ri, ci), c = vec2(.2 + .6 * h21(id + 7.), .2 + .6 * h21(id + 13.));
+  if (h21(id) < .045){
+    vec2 f = (vec2(fract(fl), fract(fc)) - c) * vec2(cell, 6.2832 / cols * cos(lat));
+    float px = uFov / uRes.y * .7;
+    s = exp(-dot(f, f) / (2. * px * px)) * (.03 + .9 * pow(h21(id + 3.), 7.));
+  }
+  return s;
+}
+void main(){
+  vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
+  float f = tan(uFov * .5) * 2.;
+  vec3 rd = normalize(vec3(uv * f, -1.));
+  float cp = cos(uPitch), sp = sin(uPitch), cy = cos(uYaw), sy = sin(uYaw);
+  rd = vec3(rd.x, rd.y * cp - rd.z * sp, rd.y * sp + rd.z * cp);
+  rd = vec3(rd.x * cy + rd.z * sy, rd.y, -rd.x * sy + rd.z * cy);
+  vec3 ro = vec3(0.);
+  float dither = h21(gl_FragCoord.xy + fract(T) * 17.);
+  vec2 e = sph(ro, rd, R);
+  bool hit = e.x > 0.;
+  vec3 col = vec3(0.);
+  if (hit){
+    vec3 p = ro + rd * e.x;
+    col = ground(p, rd);
+    float mu = max(dot(normalize(p - C), -rd), 0.);
+    col = mix(col, vec3(.03, .045, .10), (1. - sst(.0, .25, mu)) * .5);        // the thick air near the limb
+  } else {
+    col = vec3(.92, .94, 1.) * stars(rd) * .9;
+  }
+  // the limb: blue from the sunlit side far to the east, then the airglow layers seen edge-on
+  vec3 oc = -C; float tc = dot(oc, rd); float b = sqrt(max(dot(oc, oc) - tc * tc, 0.)) - R;
+  float limb = hit ? exp(-max(dot(normalize(rd * e.x - C), -rd), 0.) * 14.) : (tc > 0. ? exp(-b / 14.) : 0.);   // only right at the edge of the disc
+  float east = .25 + .75 * sst(-.6, .9, rd.x);
+  col += vec3(.10, .22, .65) * limb * east * (hit ? .5 : .9) * .35;
+  float na = shellPath(ro, rd, R + 86., R + 92., hit), ox = shellPath(ro, rd, R + 94., R + 101., hit);
+  col += vec3(1., .55, .22) * na * .00030 + vec3(.55, 1., .35) * ox * .00026;
+  col += aurora(ro, rd, hit ? e.x : -1., dither);
+  col = 1. - exp(-col * 1.25);
+  col = pow(col, vec3(1. / 2.2));
+  col += (h21(gl_FragCoord.xy + fract(T * 7.) * 91.) - .5) * .012;              // a little sensor grain
+  o = vec4(col, 1.);
+}`;
+
+function sh(t, s) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = {}; ['uRes', 'T', 'uTm', 'uTrav', 'uYaw', 'uPitch', 'uFov', 'uSub', 'uHold', 'uLife'].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
+
+/* ---- the window: a cupola-style pane in a dark cabin. The frame is SVG, so it is never in a saved picture.
+   Its inner edge picks up a little of the aurora's green, the only light coming in. ---- */
+const svg = $('frame');
+function drawFrame() {
+  const w = innerWidth, h = innerHeight, cx = w * .5, cy = h * .53, ww = Math.min(w * .86, h * 1.5), hh = Math.min(h * .78, ww * .62);
+  const x0 = cx - ww / 2, y0 = cy - hh / 2, inset = ww * .07;
+  // a trapezoid with rounded corners, wider at the bottom, like the side windows of the cupola
+  const pts = [[x0 + inset, y0], [x0 + ww - inset, y0], [x0 + ww, y0 + hh], [x0, y0 + hh]];
+  const r = Math.min(ww, hh) * .07;
+  const path = (P, rr) => {
+    let d = '';
+    for (let i = 0; i < 4; i++) {
+      const a = P[(i + 3) % 4], b = P[i], c = P[(i + 1) % 4];
+      const u = [a[0] - b[0], a[1] - b[1]], v = [c[0] - b[0], c[1] - b[1]], lu = Math.hypot(...u), lv = Math.hypot(...v);
+      const p1 = [b[0] + u[0] / lu * rr, b[1] + u[1] / lu * rr], p2 = [b[0] + v[0] / lv * rr, b[1] + v[1] / lv * rr];
+      d += (i ? 'L' : 'M') + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + 'Q' + b[0].toFixed(1) + ' ' + b[1].toFixed(1) + ' ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
+    }
+    return d + 'Z';
+  };
+  const grow = (k) => pts.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]);
+  const bolts = [];
+  const outer = grow(1.035);
+  for (let i = 0; i < 4; i++) {
+    const a = outer[i], b = outer[(i + 1) % 4];
+    for (let j = 1; j < 6; j++) { const t = j / 6; bolts.push(`<circle cx="${(a[0] + (b[0] - a[0]) * t).toFixed(1)}" cy="${(a[1] + (b[1] - a[1]) * t).toFixed(1)}" r="${(ww * .0045).toFixed(1)}" fill="#1a1c22" stroke="#2b2e36" stroke-width="1"/>`); }
+  }
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.innerHTML = `
+  <defs>
+    <mask id="hole"><rect width="${w}" height="${h}" fill="#fff"/><path d="${path(pts, r)}" fill="#000"/></mask>
+    <radialGradient id="cabin" cx="50%" cy="55%" r="75%"><stop offset="55%" stop-color="#0c0d11"/><stop offset="100%" stop-color="#030304"/></radialGradient>
+    <linearGradient id="bezel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2d35"/><stop offset=".5" stop-color="#16181d"/><stop offset="1" stop-color="#0b0c0f"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset=".25" stop-color="#fff" stop-opacity="0"/><stop offset=".33" stop-color="#cfe" stop-opacity=".035"/><stop offset=".40" stop-color="#fff" stop-opacity="0"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/><stop offset=".74" stop-color="#cfe" stop-opacity=".02"/><stop offset=".78" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="${(ww * .01).toFixed(1)}"/></filter>
+  </defs>
+  <rect width="${w}" height="${h}" fill="url(#cabin)" mask="url(#hole)"/>
+  <path d="${path(grow(1.06), r * 1.3)}" fill="none" stroke="#08090b" stroke-width="${(ww * .03).toFixed(1)}" mask="url(#hole)"/>
+  <path d="${path(grow(1.035), r * 1.15)}" fill="none" stroke="url(#bezel)" stroke-width="${(ww * .045).toFixed(1)}" mask="url(#hole)"/>
+  ${bolts.join('')}
+  <path d="${path(pts, r)}" fill="none" stroke="var(--glow)" stroke-width="${(ww * .012).toFixed(1)}" filter="url(#soft)"/>
+  <path d="${path(pts, r)}" fill="none" stroke="#000" stroke-width="2"/>
+  <path d="${path(pts, r)}" fill="url(#glass)"/>
+  <path d="${path(grow(.985), r * .9)}" fill="none" stroke="rgba(200,230,255,.05)" stroke-width="1"/>`;
+}
+let frameOn = !/[?&]noframe\b/.test(q);
+function setFrame(v) { frameOn = v; svg.classList.toggle('off', !v); $('winBtn').setAttribute('aria-pressed', String(v)); }
+$('winBtn').addEventListener('click', () => setFrame(!frameOn));
+setFrame(frameOn);
+
+/* ---- looking: drag to look around, within what you could see from the window ---- */
+const deg = Math.PI / 180;
+const view = { yaw: 0, pitch: -27 * deg, fov: 58 * deg };
+{ const p = /[?&]view=([-\d.]+)/.exec(q); if (p) view.pitch = +p[1]; const y = /[?&]yaw=([-\d.]+)/.exec(q); if (y) view.yaw = +y[1]; }
+let drag = null;
+cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); drag = [e.clientX, e.clientY]; cv.classList.add('drag'); hint(false); });
+cv.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const k = view.fov / innerHeight;
+  view.yaw = Math.max(-1.1, Math.min(1.1, view.yaw - (e.clientX - drag[0]) * k));
+  view.pitch = Math.max(-1.35, Math.min(.25, view.pitch + (e.clientY - drag[1]) * k));
+  drag = [e.clientX, e.clientY];
+});
+const up = () => { drag = null; cv.classList.remove('drag'); };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+
+/* ---- the aurora's state, the same idea as the other pages: hold Space to store energy, let go to set off a substorm ---- */
+const S = { time: test ? 40 : 0, tm: test ? 30 : 0, trav: test ? 900 : 0, hold: 0, holdT: 0, was: false, subA: 0, sub: 0, life: .7, autoT: 50 };
+{ const m = /[?&]sub=([\d.]+)/.exec(q); if (m) S.sub = S.subA = +m[1]; }
+const keys = {};
+addEventListener('keydown', (e) => {
+  keys[e.code] = true; if (e.code === 'Space') e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'KeyH') setFrame(!frameOn);
+  if (e.code === 'KeyP') film();
+  if (e.code === 'KeyF') toggleFs();
+});
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+function step(dt) {
+  const holding = !!keys.Space;
+  if (holding) { S.holdT += dt; hint(false); }
+  S.hold += ((holding ? 1 : 0) - S.hold) * Math.min(dt * (holding ? .8 : 1.5), 1);
+  if (!holding && S.was && S.holdT > .15) S.subA = Math.max(S.subA, .35 + .65 * Math.min(1, S.holdT / 2.5));
+  if (!holding) S.holdT = 0;
+  S.was = holding;
+  // left alone, the night still has its own substorms now and then
+  S.autoT -= dt; if (S.autoT < 0) { S.autoT = 70 + 90 * Math.random(); S.subA = Math.max(S.subA, .5 + .3 * Math.random()); }
+  S.subA *= Math.exp(-dt / 1.6);
+  S.sub += (S.subA - S.sub) * Math.min(dt * (S.subA > S.sub ? 2.5 : .3), 1);
+  S.life = Math.max(.25, Math.min(1, S.life + dt * (.25 * S.sub + .03 * (.7 - S.life))));
+  S.time += dt; S.tm += dt * (.6 + .9 * S.sub);
+  S.trav += dt * 7.66;            // the station's speed, km per second
+}
+
+let hintT = 10;
+function hint(on) { $('hint').classList.toggle('on', on); hintT = on ? 10 : 0; }
+$('noteBtn').addEventListener('click', () => $('note').classList.toggle('on'));
+function toggleFs() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
+$('fsBtn').addEventListener('click', toggleFs);
+
+let scale = 1;
+function resize() {
+  const pr = Math.min(devicePixelRatio || 1, 1) * scale;
+  cv.width = Math.round(innerWidth * pr); cv.height = Math.round(innerHeight * pr);
+  gl.viewport(0, 0, cv.width, cv.height); drawFrame();
+}
+addEventListener('resize', resize); resize();
+function render() {
+  gl.uniform2f(U.uRes, cv.width, cv.height);
+  gl.uniform1f(U.T, S.time); gl.uniform1f(U.uTm, S.tm); gl.uniform1f(U.uTrav, S.trav);
+  gl.uniform1f(U.uYaw, view.yaw); gl.uniform1f(U.uPitch, view.pitch); gl.uniform1f(U.uFov, view.fov);
+  gl.uniform1f(U.uSub, S.sub); gl.uniform1f(U.uHold, S.hold); gl.uniform1f(U.uLife, S.life);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // the frame's inner edge takes the aurora's light
+  document.documentElement.style.setProperty('--glow', `rgba(90,255,150,${(.05 + .12 * S.life + .2 * S.sub).toFixed(3)})`);
+}
+function film() {
+  const keep = scale; scale = Math.min(2, Math.max(1, devicePixelRatio || 1) * 1.5) / Math.min(devicePixelRatio || 1, 1); resize(); render();
+  const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+  cv.toBlob((b) => { if (b) { const a = document.createElement('a'); a.download = `station-aurora-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`; a.href = URL.createObjectURL(b); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } }, 'image/png');
+  scale = keep; resize();
+  const s = $('shutter'); s.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => s.classList.remove('on')));
+}
+$('filmBtn').addEventListener('click', film);
+
+let last = performance.now(), lastDraw = 0, ft = 33, adaptT = 0;
+function frame(now) {
+  if (!test && now - lastDraw < 31) { requestAnimationFrame(frame); return; }
+  lastDraw = now;
+  const dt = test ? 0 : Math.min((now - last) / 1000, .1); last = now;
+  if (!document.hidden) {
+    step(dt); render();
+    if (hintT > 0) { hintT -= dt; if (hintT <= 0) hint(false); }
+    ft += (dt * 1000 - ft) * .05; adaptT += dt;
+    if (!test && adaptT > 2) { adaptT = 0; const want = ft > 40 ? scale * .85 : ft < 36 ? Math.min(1, scale * 1.08) : scale; if (Math.abs(want - scale) > .04) { scale = Math.max(.5, want); resize(); } }
+  }
+  requestAnimationFrame(frame);
+}
+if (test) { hint(false); if (/[?&]note\b/.test(q)) $('note').classList.add('on'); }
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
