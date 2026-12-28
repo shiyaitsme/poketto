@@ -40,8 +40,8 @@
 <canvas id="moon" tabindex="0" aria-label="Standing on the Moon, looking at the Earth and its aurora. 站在月球上，看地球和它的极光。"></canvas>
 <p class="mark"><b>在地球另一端，和极光共振</b> · 月球 Moon</p>
 <nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a><a href="/tools/aurora-iss.html">空间站 Station</a><a href="/tools/aurora-moon.html" aria-current="page">月球 Moon</a></nav>
-<div class="tools"><button type="button" id="teleBtn" aria-pressed="false" title="Zoom in on the Earth like a long lens 长焦看地球 (Z)">长焦 Tele</button><button type="button" id="fastBtn" aria-pressed="false" title="Speed up time 加快时间 (T)">时间 ×1</button><button type="button" id="filmBtn" title="Save this view as a clean picture 保存纯画面 (P)">胶片 Film</button><button type="button" id="noteBtn" title="What am I looking at 这是什么">说明 ?</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button></div>
-<p class="hint on" id="hint">拖动 <span>环顾</span> · 滚轮或双指 <span>拉近拉远</span> · Z <span>长焦看地球</span></p>
+<div class="tools"><button type="button" id="teleBtn" aria-pressed="false" title="Zoom in on the Earth like a long lens 长焦看地球 (Z)">长焦 Tele</button><button type="button" id="fastBtn" aria-pressed="false" title="Speed up time 加快时间 (T)">时间 ×1</button><button type="button" id="filmBtn" title="Save this view as a clean picture 保存纯画面 (P)">胶片 Film</button><button type="button" id="noteBtn" title="What am I looking at 这是什么">说明 ?</button><button type="button" id="invBtn" aria-pressed="false" title="Turn the other way when you drag 拖动方向反过来">视角反转 Invert</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button></div>
+<p class="hint on" id="hint">拖动或双指滑动 <span>环顾</span> · 双指捏合 <span>拉近拉远</span> · Z <span>长焦看地球</span></p>
 <p class="note" id="note">地球挂在月球的天上几乎不动，大小是地上看月亮的 3.7 倍。夜半球上那圈绿光就是极光，离地面约 100 公里；转到边缘时，它会变成贴在地球轮廓外的一道细光。太阳在左边低处，所以地球是一弯细细的月牙，月面的影子拉得很长。没有大气，所以天是黑的，影子也是纯黑的。</p>
 <p class="credit">地球贴图 Earth map: <a href="/assets/planets/CREDITS.txt" style="color:inherit">see credits</a></p>
 <div class="shutter" id="shutter" aria-hidden="true"></div>
@@ -266,6 +266,14 @@ function setTele(v) {
   $('teleBtn').setAttribute('aria-pressed', String(v)); $('teleBtn').textContent = v ? '广角 Wide' : '长焦 Tele';
 }
 $('teleBtn').addEventListener('click', () => setTele(!view.tele));
+// the same as the walk page: dragging moves the sky with your hand (natural scrolling); "Invert" flips it, and the choice is shared
+let inv = false; try { inv = localStorage.getItem('aurora-walk-look') === 'invert'; } catch (e) {}
+function setInv(v) { inv = v; $('invBtn').setAttribute('aria-pressed', String(v)); try { localStorage.setItem('aurora-walk-look', v ? 'invert' : 'grab'); } catch (e) {} }
+setInv(inv); $('invBtn').addEventListener('click', () => setInv(!inv));
+function look(dx, dy, k) {
+  k *= inv ? -1 : 1;
+  view.yaw += dx * k; view.pitch = THREE.MathUtils.clamp(view.pitch + dy * k, -1.3, 1.45);
+}
 const drag = { id: null, x: 0, y: 0 }, pts = new Map();
 cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; cv.classList.add('drag'); hint(false); });
 cv.addEventListener('pointermove', (e) => {
@@ -279,12 +287,15 @@ cv.addEventListener('pointermove', (e) => {
     return;
   }
   pts.set(e.pointerId, [e.clientX, e.clientY]);
-  const k = view.fov * deg / innerHeight;       // the sky follows your hand at any zoom
-  view.yaw += (e.clientX - prev[0]) * k; view.pitch = THREE.MathUtils.clamp(view.pitch + (e.clientY - prev[1]) * k, -1.3, 1.45);
+  look(e.clientX - prev[0], e.clientY - prev[1], view.fov * deg / innerHeight);   // the sky follows your hand at any zoom
 });
 const up = (e) => { pts.delete(e.pointerId); if (!pts.size) cv.classList.remove('drag'); };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-cv.addEventListener('wheel', (e) => { e.preventDefault(); hint(false); view.want = THREE.MathUtils.clamp(view.want * Math.exp(e.deltaY * .0015), 2, 70); }, { passive: false });
+// two-finger swipe looks around (as on the walk page); pinching on a trackpad (ctrl + wheel) zooms
+cv.addEventListener('wheel', (e) => { e.preventDefault(); hint(false);
+  if (e.ctrlKey) view.want = THREE.MathUtils.clamp(view.want * Math.exp(e.deltaY * .01), 2, 70);
+  else look(-e.deltaX, -e.deltaY, .0025 * view.fov / 40);
+}, { passive: false });
 
 /* ---- time: the Earth turns once a day; ×600 shows it turning under the oval ---- */
 const SPEEDS = [1, 120, 1200]; let sp = 0;
@@ -332,7 +343,7 @@ function frame(now) {
     st.sub += (ph - st.sub) * Math.min(dt * 2, 1);
     view.fov += (view.want - view.fov) * Math.min(dt * 3 || 1, 1);
     camera.fov = view.fov; camera.updateProjectionMatrix();
-    camera.rotation.set(view.pitch, -view.yaw, 0);
+    camera.rotation.set(view.pitch, view.yaw, 0);
     // the Earth and Sun are so far away that they stay put as you look around; they follow the camera
     earthGroup.position.copy(camera.position).addScaledVector(EARTH_DIR, DIST);
     sunGroup.position.copy(camera.position).addScaledVector(SUN_DIR, DIST * 1.5);
