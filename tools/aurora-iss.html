@@ -65,6 +65,7 @@ in vec2 p; out vec2 vUv; void main(){ vUv = p * .5 + .5; gl_Position = vec4(p, 0
 const FS = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
+uniform sampler2D uNight;
 uniform vec2 uRes; uniform float T, uTm, uTrav, uYaw, uPitch, uFov, uSub, uHold, uLife;
 const float R = 6371., H = 420.;
 const vec3 C = vec3(0., -6791., 0.);
@@ -81,7 +82,7 @@ vec2 surf(vec3 p){ vec3 d = normalize(p - C); return vec2(R * atan(d.x, d.y) + u
 
 // the curtains: the oval runs east-west 500-900 km north of the ground track, folding, with a few parallel arcs
 float zc(float x, float k){
-  return 620. + k * 85.
+  return 820. + k * 85.
     + 150. * sin(x * .0021 + k * 2.1 + uTm * .05)
     + 55. * sin(x * .0064 - k * 1.3 - uTm * .09)
     + 110. * (n1(x * .0018 + k * 9. + uTm * .03) - .5)
@@ -111,14 +112,15 @@ vec3 aurora(vec3 ro, vec3 rd, float tg, float dither){
       float pat = sst(.25, .65, n1(s.x * .0035 + fk * 5. + uTm * .04));       // brighter and fainter stretches
       float lb = 102. + 8. * n1(s.x * .03 + fk * 3.) - 10. * uSub;            // ragged lower border, lower in a substorm
       float vert = sst(lb - 3., lb + 5., h) * exp(-max(h - lb, 0.) / (38. + 25. * uSub));
-      float amp = (1. - .25 * fk) * (.35 + .9 * pat) * rays;
+      float act = sst(.5, .85, n1(s.x * .0011 + 3. + uTm * .012));               // one or two active stretches, like the photo
+      float amp = (1. - .25 * fk) * (.12 + .5 * pat + 2.4 * act) * rays;
       dens += sheet * vert * amp;
       float wr = w * 2.2, sr = exp(-d * d / (2. * wr * wr));
-      red += sr * sst(170., 230., h) * (1. - sst(290., 330., h)) * (.4 + .6 * pat) * (1. - .3 * fk);   // the red tops
+      red += sr * sst(160., 220., h) * (1. - sst(300., 330., h)) * (.05 + 1.6 * act * act) * (1. - .3 * fk);   // the red tops
     }
-    acc += (vec3(.30, 1., .48) * dens + vec3(1., .22, .40) * red * .05) * dt;
+    acc += (vec3(.22, 1., .40) * dens + vec3(1., .10, .42) * red * .09) * dt;
   }
-  return acc * .0042 * (.35 + .9 * uLife) * (1. + 1.3 * uSub);
+  return acc * .0068 * (.35 + .9 * uLife) * (1. + 1.3 * uSub);
 }
 // how much aurora stands above a point on the ground: it lights the clouds and snow under it
 float column(vec2 s){
@@ -129,43 +131,34 @@ float column(vec2 s){
 vec3 ground(vec3 p, vec3 rd){
   vec2 s = surf(p);
   vec3 n = normalize(p - C);
-  float land = sst(.47, .53, fbm(s * .0011 + vec2(3., 7.)));
-  float coast = 1. - abs(land - .5) * 2.;
-  float cl = fbm(s * .0042 + vec2(uTm * .002, 0.)), cloud = sst(.58, .84, cl) * (.7 + .3 * n2(s * .03));
-  vec3 base = mix(vec3(.004, .007, .016), vec3(.010, .011, .014), land);
-  // cities, as they look from orbit: most of the land is dark; people gather in a few regions, the towns string out
-  // along corridors (rivers, roads, coasts), and here and there one big city glows with suburbs around it
-  float region = sst(.42, .68, fbm(s * .00055 + vec2(17., 4.)));                  // the settled regions
-  float corr = 1. - abs(2. * fbm(s * .0016 + vec2(2., 9.)) - 1.);                 // ridge noise: thin lines
-  corr = pow(sst(.80, .97, corr), 2.) * sst(.35, .6, fbm(s * .0006 + 30.));
-  float dens = clamp(region * .8 + corr * .7 + coast * .25 * region, 0., 1.);
-  vec2 g = s / 9., gi = floor(g), gf = fract(g);
-  float lights = 0.;
+  // the real Earth at night (NASA Black Marble 2012, 36-72N, 130W-50E). You fly east along 42N, from Iowa past Chicago and the Great Lakes
+  // over the Great Lakes and the North Atlantic to Europe; the aurora oval hangs 600 km to the north.
+  float lat = 42. + s.y / 111.2, lon = -91. + s.x / (111.2 * cos(radians(lat)));
+  vec2 uv = vec2(fract((lon + 130.) / 180.), (72. - lat) / 36.);
+  vec3 tx = pow(texture(uNight, uv).rgb, vec3(2.2));
+  float city = max(tx.r - .55 * tx.b, 0.);                                        // the warm lights; the map's blue is only terrain
+  float terr = tx.b;
+  float cl = fbm(s * .0042 + vec2(uTm * .002, 0.)), cloud = sst(.66, .9, cl) * (.7 + .3 * n2(s * .03));
+  vec3 base = vec3(.35, .45, .8) * terr * .05;
+  // the map is ~5 km a pixel; near you, break its glow into separate towns and streetlights where (and only where) it has light
+  vec3 raw = texture(uNight, uv).rgb, tg = texture(uNight, uv, 3.5).rgb;        // tg: a blurred copy, the glow around a city
+  float halo = pow(max(tg.r - .6 * tg.b, 0.), 2.2);
+  float dens = sst(.04, .35, max(raw.r - .6 * raw.b, 0.)) + .5 * sst(.04, .3, max(tg.r - .6 * tg.b, 0.));
+  vec2 g = s / 3., gi = floor(g), gf = fract(g);
+  float pts = 0.;
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){
     vec2 c = gi + vec2(i, j);
-    if (h21(c) > .97 - .62 * dens){                                                 // only where people live
+    if (h21(c) > 1. - .7 * dens){
       vec2 o = vec2(h21(c + 3.), h21(c + 7.)) + vec2(i, j) - gf;
-      float sz = .05 + .12 * pow(h21(c + 5.), 5.);
-      lights += exp(-dot(o, o) / (sz * sz)) * (.15 + .85 * pow(h21(c + 9.), 2.));
+      float sz = .16 + .2 * pow(h21(c + 5.), 6.);
+      pts += exp(-dot(o, o) / (sz * sz)) * (.3 + 2. * pow(h21(c + 9.), 4.));
     }
   }
-  // a few big cities: a bright core with a soft sprawl and a scatter of suburbs
-  vec2 G = s / 160., Gi = floor(G);
-  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){
-    vec2 c = Gi + vec2(i, j);
-    vec2 at = (c + .2 + .6 * vec2(h21(c + 21.), h21(c + 23.))) * 160.;
-    float big = step(.45, h21(c + 25.)) * sst(.38, .66, fbm(at * .00055 + vec2(17., 4.)));
-    if (big > 0.){
-      vec2 dv = s - at; float d2 = dot(dv, dv), sz = 6. + 10. * h21(c + 27.);
-      float sub = sst(.55, .9, n2(s * .35 + c * 7.)) * exp(-d2 / (sz * sz * 9.));
-      lights += big * (1.6 * exp(-d2 / (sz * sz * .25)) + .5 * exp(-d2 / (sz * sz)) + .6 * sub);
-    }
-  }
-  lights *= land * (1. - .85 * cloud);
-  vec3 col = base + vec3(1., .55, .22) * lights * 1.3;
-  float moon = .022 * (.6 + .4 * dot(n, normalize(vec3(.4, 1., .3))));
+  float lights = (city * 5. + halo * 3. + pts * dens * 1.4) * (1. - .85 * cloud);
+  vec3 col = base + mix(vec3(1., .42, .14), vec3(1., .85, .7), sst(.8, 3., lights)) * lights;   // the brightest cores burn whiter
+  float moon = .007 * (.6 + .4 * dot(n, normalize(vec3(.4, 1., .3))));
   col = mix(col, vec3(.55, .55, .75) * moon * 2.2, cloud);                       // moonlit cloud tops
-  col += vec3(.20, .95, .45) * column(s) * (.012 + .035 * cloud) * (.35 + .9 * uLife) * (1. + uSub);   // the aurora's own light on the ground
+  col += vec3(.20, .95, .45) * column(s) * (.006 + .02 * cloud) * (.35 + .9 * uLife) * (1. + uSub);   // the aurora's own light on the ground
   return col;
 }
 // path length through a thin shell (r0..r1) along the ray, first crossing only if the ray hits the ground
@@ -204,7 +197,7 @@ void main(){
     vec3 p = ro + rd * e.x;
     col = ground(p, rd);
     float mu = max(dot(normalize(p - C), -rd), 0.);
-    col = mix(col, vec3(.03, .045, .10), (1. - sst(.0, .25, mu)) * .5);        // the thick air near the limb
+    col = mix(col, vec3(.02, .03, .07), (1. - sst(.0, .15, mu)) * .35);        // the thick air near the limb
   } else {
     col = vec3(.92, .94, 1.) * stars(rd) * .9;
   }
@@ -214,10 +207,10 @@ void main(){
   float east = .25 + .75 * sst(-.6, .9, rd.x);
   col += vec3(.10, .22, .65) * limb * east * (hit ? .5 : .9) * .35;
   float na = shellPath(ro, rd, R + 86., R + 92., hit), ox = shellPath(ro, rd, R + 94., R + 101., hit);
-  col += vec3(1., .55, .22) * na * .00030 + vec3(.55, 1., .35) * ox * .00026;
+  col += vec3(1., .45, .2) * na * .00011 + vec3(.5, 1., .35) * ox * .00004;
   col += aurora(ro, rd, hit ? e.x : -1., dither);
   col = 1. - exp(-col * 1.25);
-  col = pow(col, vec3(1. / 2.2));
+  col = pow(col, vec3(1. / 1.8));
   col += (h21(gl_FragCoord.xy + fract(T * 7.) * 91.) - .5) * .012;              // a little sensor grain
   o = vec4(col, 1.);
 }`;
@@ -230,7 +223,18 @@ gl.useProgram(prog);
 const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
 const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-const U = {}; ['uRes', 'T', 'uTm', 'uTrav', 'uYaw', 'uPitch', 'uFov', 'uSub', 'uHold', 'uLife'].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
+const U = {}; ['uNight', 'uRes', 'T', 'uTm', 'uTrav', 'uYaw', 'uPitch', 'uFov', 'uSub', 'uHold', 'uLife'].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
+// the night map: a black 1x1 until the picture arrives, so the page never waits on it
+const nightTex = gl.createTexture();
+gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, nightTex);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([2, 3, 10]));
+{ const im = new Image(); im.onload = () => {
+  gl.bindTexture(gl.TEXTURE_2D, nightTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
+  gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}; im.src = '/assets/planets/night-north.jpg'; }
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.useProgram(prog); gl.uniform1i(U.uNight, 0);
 
 /* ---- the window: the view from inside a cupola, the station's bay of windows. A big centre pane and, at the sides, the neighbouring panes
    seen at an angle, with thick frames between them. Your eyes are focused on the Earth, so the frame is out of focus: a soft, dark

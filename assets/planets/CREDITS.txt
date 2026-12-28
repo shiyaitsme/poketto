@@ -1,2 +1,4 @@
 Planet and Sun surface maps: Planet Pixel Emporium (James Hastings-Trew), http://planetpixelemporium.com/planets.html
 Free for non-commercial use with credit. Copies taken from the threex.planets repository (https://github.com/jeromeetienne/threex.planets).
+
+night-north.jpg: crop (36-72N, 130W-50E) of "The Earth at Night" / Black Marble 2012, NASA Earth Observatory / NOAA NGDC, Suomi NPP VIIRS. Public domain. https://commons.wikimedia.org/wiki/File:The_earth_at_night.jpg
