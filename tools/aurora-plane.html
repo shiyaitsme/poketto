@@ -268,7 +268,7 @@ gl.useProgram(prog); gl.uniform1i(U.uNight, 0);
 
 /* ---- Looking around: drag inside window to pan aurora/sky freely, drag cabin frame to tilt plane/window angle ---- */
 const deg = Math.PI / 180;
-const view = { yaw: 0.08, pitch: 4.5 * deg, skyYaw: 0, skyPitch: 0, fov: 56 * deg, wantFov: 56 * deg, close: false };
+const view = { yaw: 0.08, pitch: 4.5 * deg, skyYaw: 0, skyPitch: 0, fov: 56 * deg, wantFov: 56 * deg, close: false, face: 0 };
 { const p = /[?&]view=([-\d.]+)/.exec(q); if (p) view.pitch = +p[1]; const y = /[?&]yaw=([-\d.]+)/.exec(q); if (y) view.yaw = +y[1]; }
 
 let inv = false; try { inv = localStorage.getItem('aurora-walk-look') === 'invert'; } catch (e) {}
@@ -300,6 +300,8 @@ function look(dx, dy, k, mode) {
   } else {
     // Move cabin / airplane viewing angle
     view.yaw = Math.max(-.55, Math.min(.75, view.yaw + dx * k));
+    // Swiping left on the cabin swings you round to face the window square-on (face 1 = 90° to the glass)
+    view.face = Math.max(0, Math.min(1, view.face - dx * k * 1.6));
     view.pitch = Math.max(-.42, Math.min(1.05, view.pitch + dy * k));
   }
 }
@@ -1013,6 +1015,7 @@ P.resize = () => {
 };
 P.resize();
 
+let faceS = 0; const faceFwd = new THREE.Vector3(), faceQ = new THREE.Quaternion();
 P.draw = () => {
   const v = P.view, S = P.S, T = S.time;
   cam.fov = v.fov * 180 / Math.PI;
@@ -1024,7 +1027,20 @@ P.draw = () => {
   cabinGroup.position.x = 0.03 * (1 - closeAmt * 0.5) + (v.yaw - 0.08) * 0.045;
   cabinGroup.position.y = 0.0 + (v.pitch - 0.078) * 0.035;
   cabinGroup.position.z = -0.82 + closeAmt * 0.16;
-  cabinGroup.rotation.y = -0.22 * (1 - closeAmt * 0.35);
+  cabinGroup.rotation.set(0.01, -0.22 * (1 - closeAmt * 0.35), 0.02);
+
+  // Blend from the seated oblique view toward a square-on view: the window slides in front of
+  // the camera and turns so its glass is perpendicular to the line of sight
+  faceS += (v.face - faceS) * 0.12;
+  if (faceS > 0.001) {
+    const e = faceS * faceS * (3 - 2 * faceS);
+    cam.updateMatrixWorld();
+    faceFwd.set(0, 0, -1).applyQuaternion(cam.quaternion).multiplyScalar(0.82 - closeAmt * 0.16);
+    cabinGroup.position.lerp(faceFwd, e);
+    faceQ.setFromEuler(cabinGroup.rotation);
+    faceQ.slerp(cam.quaternion, e);
+    cabinGroup.quaternion.copy(faceQ);
+  }
 
   // Dynamic emerald aurora lighting on white wing & window bevel
   const g = (.06 + .09 * S.life) * (1 + 2.1 * S.sub);

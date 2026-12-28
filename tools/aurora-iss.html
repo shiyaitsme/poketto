@@ -247,7 +247,7 @@ gl.useProgram(prog); gl.uniform1i(U.uNight, 0);
 
 /* ---- Looking around: drag inside glass to pan Earth/aurora freely, drag dark spacecraft frame to move the ship window ---- */
 const deg = Math.PI / 180;
-const view = { yaw: 0, pitch: -24 * deg, skyYaw: 0, skyPitch: 0, fov: 60 * deg, wantFov: 60 * deg, close: false };
+const view = { yaw: 0, pitch: -24 * deg, skyYaw: 0, skyPitch: 0, fov: 50 * deg, wantFov: 50 * deg, close: false };
 { const p = /[?&]view=([-\d.]+)/.exec(q); if (p) view.pitch = +p[1]; const y = /[?&]yaw=([-\d.]+)/.exec(q); if (y) view.yaw = +y[1]; }
 
 let inv = false; try { inv = localStorage.getItem('aurora-walk-look') === 'invert'; } catch (e) {}
@@ -256,7 +256,7 @@ setInv(inv); $('invBtn').addEventListener('click', () => setInv(!inv));
 
 function setClose(v) {
   view.close = v;
-  view.wantFov = (v ? 36 : 60) * deg;
+  view.wantFov = (v ? 36 : 50) * deg;
   $('zoomBtn').setAttribute('aria-pressed', String(v));
   $('zoomBtn').textContent = v ? '退后 Wide' : '贴近 Close';
 }
