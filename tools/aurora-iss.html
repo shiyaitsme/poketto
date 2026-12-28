@@ -506,39 +506,39 @@ function makeCupolaGlassTex() {
   let seed = 42;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
-  // 3 natural organic clusters of ultra-fine dried condensation / micro-droplet specks (same style as Plane window)
+  // 3 natural organic clusters of fine dried condensation / micro-droplet specks (clearly visible like Plane window)
   const clusters = [
-    { cx: 0.24, cy: 0.72, rx: 115, ry: 72, count: 220, alpha: 0.28 },
-    { cx: 0.77, cy: 0.28, rx: 95,  ry: 62, count: 160, alpha: 0.24 },
-    { cx: 0.68, cy: 0.79, rx: 80,  ry: 48, count: 110, alpha: 0.22 },
+    { cx: 0.22, cy: 0.72, rx: 130, ry: 85, count: 420, alpha: 0.48 },
+    { cx: 0.78, cy: 0.26, rx: 115, ry: 75, count: 320, alpha: 0.44 },
+    { cx: 0.70, cy: 0.78, rx: 95,  ry: 60, count: 240, alpha: 0.40 },
   ];
   for (const cl of clusters) {
     for (let i = 0; i < cl.count; i++) {
       const a = rnd() * Math.PI * 2;
-      const rad = Math.pow(rnd(), 1.85);
+      const rad = Math.pow(rnd(), 1.75);
       const x = S * cl.cx + Math.cos(a) * rad * cl.rx;
       const y = S * cl.cy + Math.sin(a) * rad * cl.ry;
-      const r = 0.4 + Math.pow(rnd(), 3.4) * 1.75;
-      const alpha = (0.035 + cl.alpha * rnd()) * (1 - rad * 0.92);
-      ctx.fillStyle = `rgba(224, 236, 255, ${alpha.toFixed(3)})`;
+      const r = 0.55 + Math.pow(rnd(), 3.0) * 2.35;
+      const alpha = (0.06 + cl.alpha * rnd()) * (1 - rad * 0.88);
+      ctx.fillStyle = `rgba(228, 240, 255, ${alpha.toFixed(3)})`;
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     }
   }
 
-  // Sparse fine pinpoint specks across the pane
-  for (let i = 0; i < 85; i++) {
-    const x = S * (0.08 + 0.84 * rnd()), y = S * (0.08 + 0.84 * rnd());
-    const r = 0.35 + Math.pow(rnd(), 3.6) * 1.15;
-    ctx.fillStyle = `rgba(228, 238, 255, ${(0.04 + 0.16 * rnd()).toFixed(3)})`;
+  // Sparse crisp pinpoint specks across the pane
+  for (let i = 0; i < 130; i++) {
+    const x = S * (0.06 + 0.88 * rnd()), y = S * (0.06 + 0.88 * rnd());
+    const r = 0.5 + Math.pow(rnd(), 3.2) * 1.6;
+    ctx.fillStyle = `rgba(232, 242, 255, ${(0.07 + 0.24 * rnd()).toFixed(3)})`;
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Restrained, crisp hairline scratches (16 fine marks)
-  for (let i = 0; i < 16; i++) {
+  // Restrained, crisp hairline scratches (18 fine marks catching grazing Earthlight)
+  for (let i = 0; i < 18; i++) {
     const x = S * (0.08 + 0.84 * rnd()), y = S * (0.08 + 0.84 * rnd());
-    const ang = rnd() * Math.PI * 2, len = 16 + rnd() * 52;
-    ctx.lineWidth = 0.55 + rnd() * 0.4;
-    ctx.strokeStyle = `rgba(220, 234, 252, ${(0.035 + 0.055 * rnd()).toFixed(3)})`;
+    const ang = rnd() * Math.PI * 2, len = 22 + rnd() * 64;
+    ctx.lineWidth = 0.75 + rnd() * 0.55;
+    ctx.strokeStyle = `rgba(226, 238, 255, ${(0.07 + 0.10 * rnd()).toFixed(3)})`;
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.quadraticCurveTo(x + Math.cos(ang + .12) * len * .5, y + Math.sin(ang + .12) * len * .5, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
@@ -652,7 +652,7 @@ function buildWideFramedWindow() {
   }
   gGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   glassMesh = new THREE.Mesh(gGeo, new THREE.MeshBasicMaterial({
-    map: glassTex, transparent: true, opacity: 0.85, depthWrite: false
+    map: glassTex, transparent: true, opacity: 0.96, depthWrite: false
   }));
   glassMesh.position.z = -0.025;
   g.add(glassMesh);
