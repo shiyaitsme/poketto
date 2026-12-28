@@ -95,7 +95,7 @@ vec3 aurora(vec3 ro, vec3 rd, float tg, float dither){
   vec2 b = sph(ro, rd, R + 92.);
   float t0 = max(a.x, 0.), t1 = b.x > 0. ? b.x : a.y;
   if (tg > 0.) t1 = min(t1, tg);
-  const int N = 72;
+  const int N = 40;
   float dt = (t1 - t0) / float(N);
   vec3 acc = vec3(0.);
   for (int i = 0; i < N; i++){
@@ -368,7 +368,7 @@ $('noteBtn').addEventListener('click', () => $('note').classList.toggle('on'));
 function toggleFs() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
 $('fsBtn').addEventListener('click', toggleFs);
 
-let scale = 1;
+let scale = .6;                       // the view is soft anyway (glow, defocus); drawing fewer pixels keeps the fans quiet
 function resize() {
   const pr = Math.min(devicePixelRatio || 1, 1) * scale;
   cv.width = Math.round(innerWidth * pr); cv.height = Math.round(innerHeight * pr);
@@ -396,14 +396,14 @@ $('filmBtn').addEventListener('click', film);
 
 let last = performance.now(), lastDraw = 0, ft = 33, adaptT = 0;
 function frame(now) {
-  if (!test && now - lastDraw < 31) { requestAnimationFrame(frame); return; }
+  if (!test && now - lastDraw < 40) { requestAnimationFrame(frame); return; }
   lastDraw = now;
   const dt = test ? 0 : Math.min((now - last) / 1000, .1); last = now;
   if (!document.hidden) {
     step(dt); render();
     if (hintT > 0) { hintT -= dt; if (hintT <= 0) hint(false); }
     ft += (dt * 1000 - ft) * .05; adaptT += dt;
-    if (!test && adaptT > 2) { adaptT = 0; const want = ft > 40 ? scale * .85 : ft < 36 ? Math.min(1, scale * 1.08) : scale; if (Math.abs(want - scale) > .04) { scale = Math.max(.5, want); resize(); } }
+    if (!test && adaptT > 2) { adaptT = 0; const want = ft > 48 ? scale * .85 : ft < 46 ? Math.min(.7, scale * 1.08) : scale; if (Math.abs(want - scale) > .04) { scale = Math.max(.4, want); resize(); } }
   }
   requestAnimationFrame(frame);
 }
