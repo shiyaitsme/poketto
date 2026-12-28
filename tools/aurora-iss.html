@@ -449,41 +449,23 @@ const cam = new THREE.PerspectiveCamera(60, 1, 0.03, 50);
 cam.rotation.order = 'YXZ';
 
 /* =========================================================================
-   REAL 3D ISS CUPOLA OBSERVATION MODULE
-   - Central wide trapezoidal bay window + angled left & right neighboring bay windows
-   - Deep machined aerospace aluminum window wells with rounded corners & bevel highlights
-   - Recessed bolted flanges, subtle astronaut handrail & fused-silica glass reflection
-   - Anchored in 3D space so looking around rotates naturally inside the Cupola dome!
+   REAL 3D ISS CIRCULAR OBSERVATORY RING WINDOW (Cupola Nadir Viewport #7)
+   - Single wide, unobstructed circular ring window (no obstructing middle pillars!)
+   - Deep dead-matte dark anodized aerospace aluminum ring well + subtle hairline inner lip
+   - Subtle matte perimeter bolts & natural micro-speckle / fine-scratch fused-silica glass
    ========================================================================= */
 const cupolaGroup = new THREE.Group();
-// Align the Cupola's main bay window with the initial orbital gaze (pitch = -24 deg)
 const BASE_PITCH = -24 * Math.PI / 180;
 cupolaGroup.rotation.order = 'YXZ';
 cupolaGroup.rotation.x = BASE_PITCH;
 scene.add(cupolaGroup);
 
-// Helper: rounded polygon contour points (for ISS Cupola trapezoidal window openings)
-function roundedPolyPoints(verts, radius, segsPerCorner = 10) {
+// Circular ring contour helper
+function circlePoints(radius, segs = 128) {
   const pts = [];
-  const n = verts.length;
-  for (let i = 0; i < n; i++) {
-    const prev = verts[(i - 1 + n) % n];
-    const curr = verts[i];
-    const next = verts[(i + 1) % n];
-    const v1 = [prev[0] - curr[0], prev[1] - curr[1]];
-    const v2 = [next[0] - curr[0], next[1] - curr[1]];
-    const l1 = Math.hypot(v1[0], v1[1]), l2 = Math.hypot(v2[0], v2[1]);
-    const u1 = [v1[0] / l1, v1[1] / l1], u2 = [v2[0] / l2, v2[1] / l2];
-    const r = Math.min(radius, l1 * 0.35, l2 * 0.35);
-    const p1 = [curr[0] + u1[0] * r, curr[1] + u1[1] * r];
-    const p2 = [curr[0] + u2[0] * r, curr[1] + u2[1] * r];
-    for (let s = 0; s <= segsPerCorner; s++) {
-      const t = s / segsPerCorner, it = 1 - t;
-      pts.push([
-        it * it * p1[0] + 2 * it * t * curr[0] + t * t * p2[0],
-        it * it * p1[1] + 2 * it * t * curr[1] + t * t * p2[1]
-      ]);
-    }
+  for (let i = 0; i < segs; i++) {
+    const a = (i / segs) * Math.PI * 2;
+    pts.push([Math.cos(a) * radius, Math.sin(a) * radius]);
   }
   return pts;
 }
@@ -544,60 +526,52 @@ function makeCupolaGlassTex() {
 
 const glassTex = makeCupolaGlassTex();
 
-// Build one complete 3D Cupola bay wall panel (machined aluminum frame + deep beveled well + bolts + glass + handrail)
-function buildCupolaBay({ topW, botW, h, wallW, wallH, withHandrail = false }) {
+// Build the single wide, unobstructed 3D circular space station ring window
+function buildCircularWindow() {
   const g = new THREE.Group();
+  const R = 0.42; // wide panoramic circular opening
+  const segs = 128;
 
-  // Trapezoidal window opening (narrower at top like the real ISS Cupola!)
-  const innerVerts = [
-    [-topW / 2,  h / 2],
-    [ topW / 2,  h / 2],
-    [ botW / 2, -h / 2],
-    [-botW / 2, -h / 2],
-  ];
-  const outerVerts = innerVerts.map(([x, y]) => [x * 1.13, y * 1.15]);
-
-  // Solid dark anodized aerospace interior wall around the window aperture
+  // Solid matte-black cabin bulkhead wall around the circular viewport
   const wallShape = new THREE.Shape();
-  wallShape.moveTo(-wallW / 2, -wallH / 2);
-  wallShape.lineTo( wallW / 2, -wallH / 2);
-  wallShape.lineTo( wallW / 2,  wallH / 2);
-  wallShape.lineTo(-wallW / 2,  wallH / 2);
+  wallShape.moveTo(-3.2, -2.4);
+  wallShape.lineTo( 3.2, -2.4);
+  wallShape.lineTo( 3.2,  2.4);
+  wallShape.lineTo(-3.2,  2.4);
   wallShape.closePath();
 
-  const holePts = roundedPolyPoints(outerVerts, 0.085, 8);
+  const outerPts = circlePoints(R * 1.14, segs);
   const hole = new THREE.Path();
-  holePts.forEach(([x, y], i) => i ? hole.lineTo(x, y) : hole.moveTo(x, y));
+  outerPts.forEach(([x, y], i) => i ? hole.lineTo(x, y) : hole.moveTo(x, y));
   hole.closePath();
   wallShape.holes.push(hole);
 
   const wallMat = new THREE.MeshStandardMaterial({
-    color: 0x050608, roughness: 0.96, metalness: 0.04
+    color: 0x040507, roughness: 0.96, metalness: 0.04
   });
   const wallMesh = new THREE.Mesh(new THREE.ShapeGeometry(wallShape, 1), wallMat);
-  wallMesh.position.z = 0.085;
+  wallMesh.position.z = 0.088;
   g.add(wallMesh);
 
-  // Dead-matte dark anodized aerospace window well with ONLY a restrained hairline catch-light along the inner chamfer
+  // Deep matte-black anodized aluminum circular window well with a restrained crisp inner chamfer lip
   const rings = [
-    { s: 1.135, r: 0.085, z: 0.085, lit: 0.03 },
-    { s: 1.105, r: 0.078, z: 0.095, lit: 0.06 },
-    { s: 1.072, r: 0.072, z: 0.082, lit: 0.10 },
-    { s: 1.040, r: 0.064, z: 0.048, lit: 0.16 },
-    { s: 1.014, r: 0.058, z: 0.010, lit: 0.24 },
-    { s: 1.003, r: 0.055, z: -0.018, lit: 0.52 }, // subtle crisp hairline lip right next to the glass pane
-    { s: 0.996, r: 0.052, z: -0.048, lit: 0.10 },
+    { r: R * 1.145, z: 0.088, lit: 0.03 },
+    { r: R * 1.105, z: 0.098, lit: 0.06 }, // subtle raised circular bolt flange
+    { r: R * 1.068, z: 0.082, lit: 0.11 },
+    { r: R * 1.036, z: 0.048, lit: 0.17 },
+    { r: R * 1.012, z: 0.010, lit: 0.25 },
+    { r: R * 1.002, z: -0.018, lit: 0.50 }, // restrained thin edge catch-light right at the glass
+    { r: R * 0.996, z: -0.052, lit: 0.10 },
   ];
 
-  const ringPts = rings.map(rk => roundedPolyPoints(innerVerts.map(([x, y]) => [x * rk.s, y * rk.s]), rk.r, 8));
-  const segs = ringPts[0].length;
   const pos = [], col = [], idx = [];
   for (let r = 0; r < rings.length; r++) {
-    const z = rings[r].z, lit = rings[r].lit;
+    const rad = rings[r].r, z = rings[r].z, lit = rings[r].lit;
+    const pts = circlePoints(rad, segs);
     for (let i = 0; i < segs; i++) {
-      const [x, y] = ringPts[r][i];
+      const [x, y] = pts[i];
       pos.push(x, y, z);
-      const topCatch = THREE.MathUtils.clamp((y / (h * 0.5)) * 0.25 + 0.72, 0.35, 1.0);
+      const topCatch = THREE.MathUtils.clamp((y / R) * 0.25 + 0.72, 0.35, 1.0);
       const v = 0.03 + lit * topCatch * 0.42;
       col.push(v * 0.96, v * 0.98, v * 1.02);
     }
@@ -614,87 +588,36 @@ function buildCupolaBay({ topW, botW, h, wallW, wallH, withHandrail = false }) {
   wellGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   wellGeo.setIndex(idx);
   wellGeo.computeVertexNormals();
-  // Ultra-matte anodized aluminum — no glossy cyberpunk hotspots!
   const wellMat = new THREE.MeshStandardMaterial({
     color: 0xffffff, vertexColors: true, roughness: 0.92, metalness: 0.08, side: THREE.DoubleSide
   });
   g.add(new THREE.Mesh(wellGeo, wellMat));
 
-  // Restrained dark-matte aerospace bolts along the flange
+  // Restrained dark-matte aerospace bolts spaced evenly around the circular flange
   const boltGeo = new THREE.CylinderGeometry(0.0055, 0.0055, 0.006, 8);
   boltGeo.rotateX(Math.PI / 2);
   const boltMat = new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.85, metalness: 0.18 });
-  const flangePts = roundedPolyPoints(innerVerts.map(([x, y]) => [x * 1.105, y * 1.105]), 0.078, 4);
-  for (let i = 0; i < flangePts.length; i += 3) {
+  const boltCount = 24;
+  for (let i = 0; i < boltCount; i++) {
+    const a = (i / boltCount) * Math.PI * 2;
     const b = new THREE.Mesh(boltGeo, boltMat);
-    b.position.set(flangePts[i][0], flangePts[i][1], 0.097);
+    b.position.set(Math.cos(a) * R * 1.105, Math.sin(a) * R * 1.105, 0.100);
     g.add(b);
   }
 
-  // Subtle dark-matte astronaut grab handrail tucked below the central bay window
-  if (withHandrail) {
-    const railMat = new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.86, metalness: 0.14 });
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, botW * 0.42, 16), railMat);
-    bar.rotation.z = Math.PI / 2;
-    bar.position.set(0, -h * 0.5 - 0.105, 0.145);
-    g.add(bar);
-    for (const sx of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.065, 12), railMat);
-      post.rotation.x = Math.PI / 2;
-      post.position.set(sx * botW * 0.19, -h * 0.5 - 0.105, 0.115);
-      g.add(post);
-    }
-  }
-
-  // Multi-pane fused-silica glass
-  const gPts = roundedPolyPoints(innerVerts, 0.054, 8);
-  const gShape = new THREE.Shape();
-  gPts.forEach(([x, y], i) => i ? gShape.lineTo(x, y) : gShape.moveTo(x, y));
-  gShape.closePath();
-  const gGeo = new THREE.ShapeGeometry(gShape);
-  const gPos = gGeo.attributes.position;
-  const uvs = [];
-  for (let i = 0; i < gPos.count; i++) {
-    uvs.push(gPos.getX(i) / botW + 0.5, gPos.getY(i) / h + 0.5);
-  }
-  gGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  // Circular multi-pane fused-silica glass (with natural micro-speckle clusters & fine scratches)
+  const gGeo = new THREE.CircleGeometry(R * 1.002, segs);
   const glassMesh = new THREE.Mesh(gGeo, new THREE.MeshBasicMaterial({
     map: glassTex, transparent: true, opacity: 0.85, depthWrite: false
   }));
   glassMesh.position.z = -0.025;
   g.add(glassMesh);
 
+  g.position.set(0, 0, -0.84);
   return g;
 }
 
-// Assemble the 3 visible Cupola bays with exact geometric miter width (2 * R * tan(angle/2) = 0.839) so adjacent walls meet seamlessly with zero overlap
-const BAY_DIST = 0.86;
-const BAY_ANGLE = 52 * Math.PI / 180;
-const EXACT_WALL_W = 2 * BAY_DIST * Math.tan(BAY_ANGLE / 2) - 0.002;
-const baySpecs = [
-  { ang: 0,          withHandrail: true },
-  { ang: -BAY_ANGLE, withHandrail: false },
-  { ang:  BAY_ANGLE, withHandrail: false },
-];
-for (const { ang, withHandrail } of baySpecs) {
-  const holder = new THREE.Group();
-  holder.rotation.y = ang;
-  const bay = buildCupolaBay({ topW: 0.54, botW: 0.66, h: 0.48, wallW: EXACT_WALL_W, wallH: 1.85, withHandrail });
-  bay.position.set(0, 0, -BAY_DIST);
-  holder.add(bay);
-  cupolaGroup.add(holder);
-}
-
-// Dark upper & lower Cupola dome ceiling/floor rings so tilting up/down stays inside the module
-const capMat = new THREE.MeshStandardMaterial({ color: 0x050608, roughness: 0.9, metalness: 0.2, side: THREE.DoubleSide });
-const topCap = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 4.5), capMat);
-topCap.rotation.x = Math.PI / 2;
-topCap.position.set(0, 0.72, -0.4);
-const botCap = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 4.5), capMat);
-botCap.rotation.x = -Math.PI / 2;
-botCap.position.set(0, -0.72, -0.4);
-cupolaGroup.add(topCap, botCap);
-
+cupolaGroup.add(buildCircularWindow());
 cupolaGroup.visible = I.frameOn;
 I.setCupola = (v) => { cupolaGroup.visible = v; };
 
@@ -734,10 +657,10 @@ I.draw = () => {
   const v = I.view, S = I.S;
   cam.fov = v.fov * 180 / Math.PI;
   cam.updateProjectionMatrix();
-  // Rotate camera smoothly inside the 3D Cupola (gently damped vs full sky yaw/pitch so you stay framed nicely inside the dome)
+  // Subtle parallax inside the circular observatory viewport (keeps the ring framed cleanly while looking around)
   cam.rotation.set(
-    BASE_PITCH + (v.pitch - BASE_PITCH) * 0.42,
-    v.yaw * 0.48,
+    BASE_PITCH + (v.pitch - BASE_PITCH) * 0.14,
+    v.yaw * 0.14,
     0
   );
 
