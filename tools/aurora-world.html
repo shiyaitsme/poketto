@@ -29,7 +29,7 @@
   .hint.on { opacity: .85; }
   .hint span { color: var(--dim); }
   #world { cursor: grab; outline: none; } #world.drag { cursor: grabbing; }
-  .tools { position: absolute; top: 14px; right: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0; opacity: .85; max-width: calc(50% - 150px); }
+  .tools { position: absolute; top: 14px; right: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0; opacity: .85; max-width: calc(50% - 190px); }
   .tools > button { padding: 8px 8px; white-space: nowrap; }
   .tools button { font: inherit; font-size: 13px; letter-spacing: .08em; color: var(--fg); background: none; border: 0; padding: 8px 10px; cursor: pointer; }
   .tools button[aria-pressed="true"] { color: #f3b6e6; }
@@ -44,7 +44,7 @@
 <body>
 <canvas id="world" tabindex="0" aria-label="A walkable snowy lakeshore under the aurora. 可以走动的雪地湖岸，头顶是极光。"></canvas>
 <p class="mark"><b>在地球另一端，和极光共振</b> · 漫步 Walk</p>
-<nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html" aria-current="page">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a></nav>
+<nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html" aria-current="page">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a><a href="/tools/aurora-moon.html">月球 Moon</a></nav>
 <div class="tools"><button type="button" id="palBtn" title="Switch the aurora colours 切换极光颜色 (C)">颜色 粉紫</button><button type="button" id="sndBtn" aria-pressed="true" title="Footsteps in the snow 踩雪声 (M)">声音 开</button><button type="button" id="peakBtn" title="Climb the snow mountain to watch the aurora 登上雪山看极光 (T)">雪山 Summit</button><button type="button" id="filmBtn" title="Save this view as a clean picture, no text 保存纯画面 (P)">胶片 Film</button><button type="button" id="helpBtn" title="How to move 怎么操作">操作 ?</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button><button type="button" id="invBtn" aria-pressed="false" title="Turn the other way when you drag 拖动方向反过来">视角反转 Invert</button></div>
 <p class="hint on" id="hint">拖动或双指滑动 <span>环顾</span> · W A S D <span>走路</span> · 按住空格再松开 <span>引发亚暴</span></p>
 <p class="line" id="lineC"><span class="zh">地球另一端，有人松开了手。</span><span class="en">Somewhere on the other side of the Earth, someone let go.</span></p>
