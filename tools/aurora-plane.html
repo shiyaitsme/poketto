@@ -40,6 +40,7 @@
 </head>
 <body>
 <canvas id="iss" tabindex="0" aria-label="Looking out of an airliner window at the aurora above the clouds. 从飞机舷窗看云层上方的极光。"></canvas>
+<canvas id="wing" aria-hidden="true" style="pointer-events:none"></canvas>
 <svg id="frame" aria-hidden="true"></svg>
 <p class="mark"><b>在地球另一端，和极光共振</b> · 飞机 Plane</p>
 <nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a><a href="/tools/aurora-plane.html" aria-current="page">飞机 Plane</a><a href="/tools/aurora-iss.html">空间站 Station</a><a href="/tools/aurora-moon.html">月球 Moon</a></nav>
@@ -194,7 +195,7 @@ void main(){
   float dither = h21(gl_FragCoord.xy + fract(T) * 17.);
   float strobe = step(fract(T / 1.3), .05) + step(abs(fract(T / 1.3) - .12), .025);   // the double white flash
   vec3 n; vec2 w;
-  float tw = wingHit(rd, n, w);
+  float tw = 1e9;   // the wing is a real 3D model now, drawn by three.js on the canvas above
   vec3 col;
   if (tw < 1e8){
     vec3 p = rd * tw;
@@ -219,12 +220,6 @@ void main(){
     if (ch.x > 0.) col = below(ro, rd);
   }
   if (!(tw < 1e8)) col += aurora(ro, rd, dither);
-  // the lights on the wingtip: a steady green, and the white strobe with its star of glare on the glass
-  vec3 L = normalize(TIP + vec3(.3, .1, 0.));
-  float ang = acos(clamp(dot(rd, L), -1., 1.)) / (uFov / uRes.y);
-  vec2 sd = vec2(dot(rd - L, normalize(cross(L, vec3(0, 1, 0)))), (rd - L).y) / (uFov / uRes.y);
-  col += vec3(.2, 1., .35) * (.6 * exp(-ang * ang / 2.) + .02 * exp(-ang / 6.));
-  col += vec3(1., .97, .92) * strobe * (2.2 * exp(-ang * ang / 2.) + .06 * exp(-ang / 10.));   // a small, sharp white blink, no starburst
   col = 1. - exp(-col * 1.25);
   col = pow(col, vec3(1. / 1.8));
   col += (h21(gl_FragCoord.xy + fract(T * 7.) * 91.) - .5) * .014;
@@ -315,7 +310,7 @@ setFrame(frameOn);
 
 /* ---- looking: drag to look around, within what you could see from the window ---- */
 const deg = Math.PI / 180;
-const view = { yaw: -.15, pitch: 8 * deg, fov: 66 * deg };
+const view = { yaw: .12, pitch: 5 * deg, fov: 66 * deg };
 { const p = /[?&]view=([-\d.]+)/.exec(q); if (p) view.pitch = +p[1]; const y = /[?&]yaw=([-\d.]+)/.exec(q); if (y) view.yaw = +y[1]; }
 // the same as the walk page: dragging moves the sky with your hand (natural scrolling); "Invert" flips it, and the choice is shared
 let inv = false; try { inv = localStorage.getItem('aurora-walk-look') === 'invert'; } catch (e) {}
@@ -323,7 +318,7 @@ function setInv(v) { inv = v; $('invBtn').setAttribute('aria-pressed', String(v)
 setInv(inv); $('invBtn').addEventListener('click', () => setInv(!inv));
 function look(dx, dy, k) {
   k *= inv ? -1 : 1;
-  view.yaw = Math.max(-.9, Math.min(.9, view.yaw + dx * k));
+  view.yaw = Math.max(-.7, Math.min(1.1, view.yaw + dx * k));
   view.pitch = Math.max(-.55, Math.min(1.25, view.pitch + dy * k));
 }
 let drag = null;
@@ -373,11 +368,13 @@ $('noteBtn').addEventListener('click', () => $('note').classList.toggle('on'));
 function toggleFs() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
 $('fsBtn').addEventListener('click', toggleFs);
 
+window.PLANE = { view, S, draw: null, resize: null };
 let scale = .6;                       // the view is soft anyway (glow, defocus); drawing fewer pixels keeps the fans quiet
 function resize() {
   const pr = Math.min(devicePixelRatio || 1, 1) * scale;
   cv.width = Math.round(innerWidth * pr); cv.height = Math.round(innerHeight * pr);
   gl.viewport(0, 0, cv.width, cv.height); drawFrame();
+  if (window.PLANE.resize) window.PLANE.resize(scale);
 }
 addEventListener('resize', resize); resize();
 function render() {
@@ -386,6 +383,7 @@ function render() {
   gl.uniform1f(U.uYaw, view.yaw); gl.uniform1f(U.uPitch, view.pitch); gl.uniform1f(U.uFov, view.fov);
   gl.uniform1f(U.uSub, S.sub); gl.uniform1f(U.uHold, S.hold); gl.uniform1f(U.uLife, S.life);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (window.PLANE.draw) window.PLANE.draw();
   // the frame's inner edge takes the aurora's light
   { const a = .10 + .14 * S.life + .25 * S.sub;   // the top of the window well catches the light from outside: mostly the Earth's grey-blue, a touch of the aurora's green
     document.documentElement.style.setProperty('--rimTop', `rgb(${Math.round(58 + 10 * a)},${Math.round(62 + 40 * a)},${Math.round(70 + 14 * a)})`); }
@@ -393,7 +391,9 @@ function render() {
 function film() {
   const keep = scale; scale = Math.min(2, Math.max(1, devicePixelRatio || 1) * 1.5) / Math.min(devicePixelRatio || 1, 1); resize(); render();
   const d = new Date(), pad = (n) => String(n).padStart(2, '0');
-  cv.toBlob((b) => { if (b) { const a = document.createElement('a'); a.download = `plane-aurora-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`; a.href = URL.createObjectURL(b); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } }, 'image/png');
+  const out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height;
+  { const c2 = out.getContext('2d'); c2.drawImage(cv, 0, 0); c2.drawImage($('wing'), 0, 0, out.width, out.height); }
+  out.toBlob((b) => { if (b) { const a = document.createElement('a'); a.download = `plane-aurora-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`; a.href = URL.createObjectURL(b); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } }, 'image/png');
   scale = keep; resize();
   const s = $('shutter'); s.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => s.classList.remove('on')));
 }
@@ -415,6 +415,58 @@ function frame(now) {
 if (test) { hint(false); if (/[?&]note\b/.test(q)) $('note').classList.add('on'); }
 requestAnimationFrame(frame);
 })();
+</script>
+<script type="importmap">{ "imports": { "three": "/assets/vendor/three/three.module.min.js" } }</script>
+<script type="module">
+// the wing: a real airliner model (CC0, Mint "Red Passenger Airliner"), drawn over the shader sky with the same camera
+import * as THREE from 'three';
+import { GLTFLoader } from '/assets/vendor/three/GLTFLoader.js';
+const P = window.PLANE; if (!P) throw new Error('no plane');
+const cvs = document.getElementById('wing');
+const r = new THREE.WebGLRenderer({ canvas: cvs, alpha: true, antialias: true, preserveDrawingBuffer: true });
+r.setClearColor(0x000000, 0); r.outputColorSpace = THREE.SRGBColorSpace;
+r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1;
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(60, 1, .1, 400); cam.rotation.order = 'YXZ';
+// sky light: the aurora overhead, green; below, the dark cloud deck
+const hemi = new THREE.HemisphereLight(0x4fd08a, 0x05070d, .3); scene.add(hemi);
+const moon = new THREE.DirectionalLight(0x9fb0d8, .25); moon.position.set(-1, 1.2, .4); scene.add(moon);
+const strobe = new THREE.PointLight(0xffffff, 0, 30, 1.6), nav = new THREE.PointLight(0x33ff66, .8, 9, 2);
+scene.add(strobe, nav);
+// the bulbs themselves: tiny soft sprites
+const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.18, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const spr = (col) => new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+const sNav = spr(0x55ff88), sStr = spr(0xffffff); scene.add(sNav, sStr);
+// you sit by a window on the right side, just ahead of the wingtip's sweep; the plane flies west (−x), so the right wing points north (−z), the way you look
+const SC = 18.8;                                   // the model is ~1.8 units across; an A320-size wing spans ~34 m
+const EYE = new THREE.Vector3(-.118, .11, -.32);   // model coordinates of your eye
+const TIPM = new THREE.Vector3(-.9, .05, -.245);    // the right winglet, where the lights are
+const toWorld = (m) => new THREE.Vector3(-(m.z - EYE.z), m.y - EYE.y, m.x - EYE.x).multiplyScalar(SC);
+const tip = toWorld(TIPM);
+nav.position.copy(tip).add(new THREE.Vector3(0, .3, .2)); strobe.position.copy(tip).add(new THREE.Vector3(.4, .2, 0));
+sNav.position.copy(tip).add(new THREE.Vector3(-.3, .1, -.2)); sStr.position.copy(tip).add(new THREE.Vector3(.3, .1, -.2));
+new GLTFLoader().load('/assets/models/red-airliner.glb', (g) => {
+  const m = g.scene; m.scale.setScalar(SC); m.rotation.y = -Math.PI / 2;
+  m.position.copy(toWorld(new THREE.Vector3(0, 0, 0)));
+  m.traverse((o) => { if (o.isMesh) { o.material.roughness = .45; o.material.metalness = .1; } });
+  scene.add(m); P.draw && P.draw();
+});
+P.resize = (scale) => { const pr = Math.min(devicePixelRatio || 1, 2) * Math.max(scale, .75); r.setPixelRatio(pr); r.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
+P.resize(.75);
+P.draw = () => {
+  const v = P.view, S = P.S, T = S.time;
+  cam.fov = v.fov * 180 / Math.PI; cam.updateProjectionMatrix();
+  cam.rotation.set(v.pitch, v.yaw, 0);
+  const g = (.03 + .05 * S.life) * (1 + 2.2 * S.sub);
+  hemi.intensity = .04 + g * .6;
+  const f = (T / 1.3) % 1, fl = (f < .05 ? 1 : 0) + (Math.abs(f - .12) < .025 ? 1 : 0);   // the double white flash
+  strobe.intensity = fl * 60; sStr.material.opacity = fl; sStr.scale.setScalar(1.6);
+  sNav.scale.setScalar(.9); sNav.material.opacity = .9;
+  r.render(scene, cam);
+};
+P.draw();
 </script>
 </body>
 </html>
