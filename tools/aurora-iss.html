@@ -98,7 +98,7 @@ vec3 aurora(vec3 ro, vec3 rd, float tg, float dither){
   vec2 b = sph(ro, rd, R + 92.);
   float t0 = max(a.x, 0.), t1 = b.x > 0. ? b.x : a.y;
   if (tg > 0.) t1 = min(t1, tg);
-  const int N = 44;
+  const int N = 34;
   float dt = (t1 - t0) / float(N);
   vec3 acc = vec3(0.);
   for (int i = 0; i < N; i++){
@@ -355,7 +355,7 @@ $('fsBtn').addEventListener('click', toggleFs);
 window.ISS = { view, S, frameOn, draw: null, resize: null, setCupola: null };
 let scale = 1.0;
 function resize() {
-  const pr = Math.min(devicePixelRatio || 1, 1.45) * scale;
+  const pr = Math.min(devicePixelRatio || 1, 1) * scale;   // 1 CSS pixel per shader pixel at most: the sky is soft, Retina density only heats the GPU
   cv.width = Math.round(innerWidth * pr); cv.height = Math.round(innerHeight * pr);
   gl.viewport(0, 0, cv.width, cv.height);
   if (window.ISS.resize) window.ISS.resize();
@@ -411,7 +411,7 @@ document.addEventListener('click', (e) => { if (!e.target.closest('.film-wrap'))
 
 let last = performance.now(), lastDraw = 0, ft = 33, adaptT = 0;
 function frame(now) {
-  if (!test && now - lastDraw < 30) { requestAnimationFrame(frame); return; }
+  if (!test && now - lastDraw < 40) { requestAnimationFrame(frame); return; }
   lastDraw = now;
   const dt = test ? 0 : Math.min((now - last) / 1000, .1); last = now;
   if (!document.hidden) {
@@ -420,8 +420,8 @@ function frame(now) {
     ft += (dt * 1000 - ft) * .05; adaptT += dt;
     if (!test && adaptT > 2.5) {
       adaptT = 0;
-      const want = ft > 44 ? scale * .88 : ft < 34 ? Math.min(1.0, scale * 1.06) : scale;
-      if (Math.abs(want - scale) > .05) { scale = Math.max(.72, want); resize(); }
+      const want = ft > 50 ? scale * .88 : ft < 44 ? Math.min(1.0, scale * 1.06) : scale;
+      if (Math.abs(want - scale) > .05) { scale = Math.max(.55, want); resize(); }
     }
   }
   requestAnimationFrame(frame);
@@ -722,7 +722,7 @@ cupolaGroup.add(cabinFill);
    RENDER SYNC
    ========================================================================= */
 I.resize = () => {
-  const pr = Math.min(window.devicePixelRatio || 1, 2);
+  const pr = Math.min(window.devicePixelRatio || 1, 1.25);   // the 3D frame and wing stay crisp enough; a full 2x canvas with MSAA is costly
   renderer.setPixelRatio(pr);
   renderer.setSize(innerWidth, innerHeight, false);
   cam.aspect = innerWidth / innerHeight;
