@@ -23,6 +23,12 @@
   .tools { position: absolute; top: 14px; right: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; opacity: .85; max-width: calc(50% - 280px); z-index: 2; }
   .tools button { font: inherit; font-size: 13px; letter-spacing: .08em; color: var(--fg); background: none; border: 0; padding: 8px 8px; cursor: pointer; white-space: nowrap; }
   .tools button[aria-pressed="true"] { color: #f3b6e6; }
+  .film-wrap { position: relative; display: inline-flex; }
+  .film-menu { position: absolute; top: calc(100% + 4px); right: 0; display: none; flex-direction: column; min-width: 148px; padding: 5px; border-radius: 12px;
+    background: rgba(10,12,20,.84); border: 1px solid rgba(233,230,242,.18); backdrop-filter: blur(10px); box-shadow: 0 10px 28px rgba(0,0,0,.55); z-index: 5; }
+  .film-menu.on { display: flex; }
+  .film-menu button { text-align: left; padding: 7px 10px; border-radius: 8px; font-size: 12px; letter-spacing: .06em; color: var(--fg); }
+  .film-menu button:hover { background: rgba(233,230,242,.12); }
   .hint { position: absolute; left: 0; right: 0; bottom: 18px; margin: 0; text-align: center; font-size: 13px; letter-spacing: .1em; color: var(--fg); z-index: 2;
     text-shadow: 0 0 16px #000; pointer-events: none; opacity: 0; transition: opacity 1.2s; }
   .hint.on { opacity: .85; }
@@ -42,8 +48,8 @@
 <canvas id="wing" aria-hidden="true"></canvas>
 <p class="mark"><b>在地球另一端，和极光共振</b> · 飞机 Plane</p>
 <nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a><a href="/tools/aurora-plane.html" aria-current="page">飞机 Plane</a><a href="/tools/aurora-iss.html">空间站 Station</a><a href="/tools/aurora-moon.html">月球 Moon</a></nav>
-<div class="tools"><button type="button" id="winBtn" aria-pressed="true" title="Show or hide the window frame 显示或隐藏舷窗 (H)">舷窗 Window</button><button type="button" id="filmBtn" title="Save the view out of the window, no frame or text 保存纯画面 (P)">胶片 Film</button><button type="button" id="noteBtn" title="What am I looking at 这是什么">说明 ?</button><button type="button" id="invBtn" aria-pressed="false" title="Turn the other way when you drag 拖动方向反过来">视角反转 Invert</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button></div>
-<p class="hint on" id="hint">拖动或双指滑动 <span>抬头看</span> · 按住空格再松开 <span>引发亚暴</span></p>
+<div class="tools"><button type="button" id="winBtn" aria-pressed="true" title="Show or hide the window frame 显示或隐藏舷窗 (H)">舷窗 Window</button><button type="button" id="zoomBtn" aria-pressed="false" title="Lean closer to the window 贴近舷窗 / 退后 (Z)">贴近 Close</button><span class="film-wrap"><button type="button" id="filmBtn" aria-expanded="false" title="Save picture 保存胶片 (P)">胶片 Film</button><span class="film-menu" id="filmMenu" role="menu"><button type="button" id="filmWinBtn" role="menuitem">带舷窗 · 舷窗+极光</button><button type="button" id="filmPureBtn" role="menuitem">纯窗外 · 无窗框</button></span></span><button type="button" id="noteBtn" title="What am I looking at 这是什么">说明 ?</button><button type="button" id="invBtn" aria-pressed="false" title="Turn the other way when you drag 拖动方向反过来">视角反转 Invert</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button></div>
+<p class="hint on" id="hint">拖动或双指滑动 <span>环顾</span> · 双指捏合 / Z <span>贴近舷窗</span> · 按住空格再松开 <span>引发亚暴</span></p>
 <p class="note" id="note">你坐在约 11 公里高的客机靠窗座里，往北看。云层在你脚下约 8 公里高，泛着头顶极光的淡绿反光，云缝里偶尔露出北欧海岸的暖色灯光；极光在你头顶上方 100 到 300 公里，垂下带着粉紫下缘的翠绿光幕。这是一条真实的高纬度航线：沿北纬 65 度往西，从挪威海岸飞向冰岛。翼尖一闪一闪的白光是客机的防撞频闪灯。</p>
 <div class="shutter" id="shutter" aria-hidden="true"></div>
 <div class="fallback" id="fallback" hidden><p>这个浏览器打不开 WebGL2。<br><i>WebGL2 is not available in this browser.</i></p></div>
@@ -260,30 +266,65 @@ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new U
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 gl.useProgram(prog); gl.uniform1i(U.uNight, 0);
 
-/* ---- Looking around: natural passenger head angle ---- */
+/* ---- Looking around & zooming closer to the window ---- */
 const deg = Math.PI / 180;
-const view = { yaw: 0.08, pitch: 4.5 * deg, fov: 56 * deg };
+const view = { yaw: 0.08, pitch: 4.5 * deg, fov: 56 * deg, wantFov: 56 * deg, close: false };
 { const p = /[?&]view=([-\d.]+)/.exec(q); if (p) view.pitch = +p[1]; const y = /[?&]yaw=([-\d.]+)/.exec(q); if (y) view.yaw = +y[1]; }
 
 let inv = false; try { inv = localStorage.getItem('aurora-walk-look') === 'invert'; } catch (e) {}
 function setInv(v) { inv = v; $('invBtn').setAttribute('aria-pressed', String(v)); try { localStorage.setItem('aurora-walk-look', v ? 'invert' : 'grab'); } catch (e) {} }
 setInv(inv); $('invBtn').addEventListener('click', () => setInv(!inv));
 
+function setClose(v) {
+  view.close = v;
+  view.wantFov = (v ? 34 : 56) * deg;
+  $('zoomBtn').setAttribute('aria-pressed', String(v));
+  $('zoomBtn').textContent = v ? '退后 Far' : '贴近 Close';
+}
+$('zoomBtn').addEventListener('click', () => { hint(false); setClose(!view.close); });
+
+function zoomBy(factor) {
+  view.wantFov = Math.max(24 * deg, Math.min(72 * deg, view.wantFov * factor));
+  const isClose = view.wantFov < 44 * deg;
+  view.close = isClose;
+  $('zoomBtn').setAttribute('aria-pressed', String(isClose));
+  $('zoomBtn').textContent = isClose ? '退后 Far' : '贴近 Close';
+}
+
 function look(dx, dy, k) {
   k *= inv ? -1 : 1;
   view.yaw = Math.max(-.55, Math.min(.75, view.yaw + dx * k));
   view.pitch = Math.max(-.42, Math.min(1.05, view.pitch + dy * k));
 }
-let drag = null;
-cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); drag = [e.clientX, e.clientY]; cv.classList.add('drag'); hint(false); });
-cv.addEventListener('pointermove', (e) => {
-  if (!drag) return;
-  look(e.clientX - drag[0], e.clientY - drag[1], view.fov / innerHeight);
-  drag = [e.clientX, e.clientY];
+const pts = new Map();
+cv.addEventListener('pointerdown', (e) => {
+  cv.setPointerCapture(e.pointerId);
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  cv.classList.add('drag');
+  hint(false);
+  closeFilmMenu();
 });
-const up = () => { drag = null; cv.classList.remove('drag'); };
+cv.addEventListener('pointermove', (e) => {
+  if (!pts.has(e.pointerId)) return;
+  const prev = pts.get(e.pointerId);
+  if (pts.size === 2) {
+    const [a, b] = [...pts.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    const [c, d] = [...pts.values()], d1 = Math.hypot(c[0] - d[0], c[1] - d[1]);
+    if (d0 > 0 && d1 > 0) zoomBy(d0 / d1);
+    return;
+  }
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  look(e.clientX - prev[0], e.clientY - prev[1], view.fov / innerHeight);
+});
+const up = (e) => { pts.delete(e.pointerId); if (!pts.size) cv.classList.remove('drag'); };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-cv.addEventListener('wheel', (e) => { if (e.ctrlKey) return; e.preventDefault(); hint(false); look(-e.deltaX, -e.deltaY, .0025 * view.fov / 1.1); }, { passive: false });
+// Two-finger swipe looks around; trackpad pinch (ctrl + wheel) zooms smoothly in/out
+cv.addEventListener('wheel', (e) => {
+  e.preventDefault(); hint(false);
+  if (e.ctrlKey) zoomBy(Math.exp(e.deltaY * .01));
+  else look(-e.deltaX, -e.deltaY, .0025 * view.fov / 1.1);
+}, { passive: false });
 
 /* ---- Aurora state ---- */
 const S = { time: test ? 40 : 0, tm: test ? 30 : 0, trav: test ? -60 : 0, hold: 0, holdT: 0, was: false, subA: 0, sub: 0, life: .72, autoT: 50 };
@@ -301,7 +342,10 @@ addEventListener('keydown', (e) => {
   keys[e.code] = true; if (e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
   if (e.code === 'KeyH') setFrame(!frameOn);
-  if (e.code === 'KeyP') film();
+  if (e.code === 'KeyZ') setClose(!view.close);
+  if (e.code === 'Equal' || e.code === 'NumpadAdd') zoomBy(0.86);
+  if (e.code === 'Minus' || e.code === 'NumpadSubtract') zoomBy(1.16);
+  if (e.code === 'KeyP') film(frameOn);
   if (e.code === 'KeyF') toggleFs();
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -320,6 +364,7 @@ function step(dt) {
   S.life = Math.max(.25, Math.min(1, S.life + dt * (.25 * S.sub + .03 * (.72 - S.life))));
   S.time += dt; S.tm += dt * (.6 + .9 * S.sub);
   S.trav -= dt * .25;
+  view.fov += (view.wantFov - view.fov) * Math.min(dt * 6 || 1, 1);
 }
 
 let hintT = 10;
@@ -348,20 +393,26 @@ function render() {
   if (window.PLANE.draw) window.PLANE.draw();
 }
 
-function film() {
+function closeFilmMenu() {
+  $('filmMenu').classList.remove('on');
+  $('filmBtn').setAttribute('aria-expanded', 'false');
+}
+function film(withWindow) {
+  closeFilmMenu();
   const keepScale = scale, keepFrame = frameOn;
   scale = 1.35;
-  if (window.PLANE.setCabin) window.PLANE.setCabin(false);
+  if (window.PLANE.setCabin) window.PLANE.setCabin(!!withWindow);
   resize(); render();
   const d = new Date(), pad = (n) => String(n).padStart(2, '0');
   const out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height;
   const c2 = out.getContext('2d');
   c2.drawImage(cv, 0, 0);
   c2.drawImage($('wing'), 0, 0, out.width, out.height);
+  const tag = withWindow ? 'window' : 'view';
   out.toBlob((b) => {
     if (b) {
       const a = document.createElement('a');
-      a.download = `plane-aurora-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
+      a.download = `plane-aurora-${tag}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
       a.href = URL.createObjectURL(b); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     }
   }, 'image/png');
@@ -370,7 +421,15 @@ function film() {
   resize(); render();
   const s = $('shutter'); s.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => s.classList.remove('on')));
 }
-$('filmBtn').addEventListener('click', film);
+$('filmBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const on = !$('filmMenu').classList.contains('on');
+  $('filmMenu').classList.toggle('on', on);
+  $('filmBtn').setAttribute('aria-expanded', String(on));
+});
+$('filmWinBtn').addEventListener('click', () => film(true));
+$('filmPureBtn').addEventListener('click', () => film(false));
+document.addEventListener('click', (e) => { if (!e.target.closest('.film-wrap')) closeFilmMenu(); });
 
 let last = performance.now(), lastDraw = 0, ft = 33, adaptT = 0;
 function frame(now) {
@@ -934,9 +993,12 @@ P.draw = () => {
   cam.updateProjectionMatrix();
   cam.rotation.set(v.pitch, v.yaw, 0);
 
-  // Subtle head parallax when turning your gaze inside the cabin
-  cabinGroup.position.x = 0.03 + (v.yaw - 0.08) * 0.045;
+  // Subtle head parallax + leaning closer to the window when zoomed in
+  const closeAmt = THREE.MathUtils.clamp((56 * Math.PI / 180 - v.fov) / (24 * Math.PI / 180), -0.35, 1.2);
+  cabinGroup.position.x = 0.03 * (1 - closeAmt * 0.5) + (v.yaw - 0.08) * 0.045;
   cabinGroup.position.y = 0.0 + (v.pitch - 0.078) * 0.035;
+  cabinGroup.position.z = -0.82 + closeAmt * 0.16;
+  cabinGroup.rotation.y = -0.22 * (1 - closeAmt * 0.35);
 
   // Dynamic emerald aurora lighting on white wing & window bevel
   const g = (.06 + .09 * S.life) * (1 + 2.1 * S.sub);
