@@ -49,7 +49,7 @@
 <p class="mark"><b>在地球另一端，和极光共振</b> · 飞机 Plane</p>
 <nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a><a href="/tools/aurora-plane.html" aria-current="page">飞机 Plane</a><a href="/tools/aurora-iss.html">空间站 Station</a><a href="/tools/aurora-moon.html">月球 Moon</a></nav>
 <div class="tools"><button type="button" id="winBtn" aria-pressed="true" title="Show or hide the window frame 显示或隐藏舷窗 (H)">舷窗 Window</button><button type="button" id="zoomBtn" aria-pressed="false" title="Lean closer to the window 贴近舷窗 / 退后 (Z)">贴近 Close</button><span class="film-wrap"><button type="button" id="filmBtn" aria-expanded="false" title="Save picture 保存胶片 (P)">胶片 Film</button><span class="film-menu" id="filmMenu" role="menu"><button type="button" id="filmWinBtn" role="menuitem">带舷窗 · 舷窗+极光</button><button type="button" id="filmPureBtn" role="menuitem">纯窗外 · 无窗框</button></span></span><button type="button" id="noteBtn" title="What am I looking at 这是什么">说明 ?</button><button type="button" id="invBtn" aria-pressed="false" title="Turn the other way when you drag 拖动方向反过来">视角反转 Invert</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button></div>
-<p class="hint on" id="hint">拖动或双指滑动 <span>环顾</span> · 双指捏合 / Z <span>贴近舷窗</span> · 按住空格再松开 <span>引发亚暴</span></p>
+<p class="hint on" id="hint">拖动窗内 <span>转极光视角</span> · 拖动窗框 <span>调机舱角度</span> · 双指捏合 / Z <span>贴近舷窗</span> · 空格 <span>引发亚暴</span></p>
 <p class="note" id="note">你坐在约 11 公里高的客机靠窗座里，往北看。云层在你脚下约 8 公里高，泛着头顶极光的淡绿反光，云缝里偶尔露出北欧海岸的暖色灯光；极光在你头顶上方 100 到 300 公里，垂下带着粉紫下缘的翠绿光幕。这是一条真实的高纬度航线：沿北纬 65 度往西，从挪威海岸飞向冰岛。翼尖一闪一闪的白光是客机的防撞频闪灯。</p>
 <div class="shutter" id="shutter" aria-hidden="true"></div>
 <div class="fallback" id="fallback" hidden><p>这个浏览器打不开 WebGL2。<br><i>WebGL2 is not available in this browser.</i></p></div>
@@ -266,9 +266,9 @@ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new U
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 gl.useProgram(prog); gl.uniform1i(U.uNight, 0);
 
-/* ---- Looking around & zooming closer to the window ---- */
+/* ---- Looking around: drag inside window to pan aurora/sky freely, drag cabin frame to tilt plane/window angle ---- */
 const deg = Math.PI / 180;
-const view = { yaw: 0.08, pitch: 4.5 * deg, fov: 56 * deg, wantFov: 56 * deg, close: false };
+const view = { yaw: 0.08, pitch: 4.5 * deg, skyYaw: 0, skyPitch: 0, fov: 56 * deg, wantFov: 56 * deg, close: false };
 { const p = /[?&]view=([-\d.]+)/.exec(q); if (p) view.pitch = +p[1]; const y = /[?&]yaw=([-\d.]+)/.exec(q); if (y) view.yaw = +y[1]; }
 
 let inv = false; try { inv = localStorage.getItem('aurora-walk-look') === 'invert'; } catch (e) {}
@@ -291,15 +291,28 @@ function zoomBy(factor) {
   $('zoomBtn').textContent = isClose ? '退后 Far' : '贴近 Close';
 }
 
-function look(dx, dy, k) {
+function look(dx, dy, k, mode) {
   k *= inv ? -1 : 1;
-  view.yaw = Math.max(-.55, Math.min(.75, view.yaw + dx * k));
-  view.pitch = Math.max(-.42, Math.min(1.05, view.pitch + dy * k));
+  if (mode === 'sky') {
+    // Pan aurora & sky freely outside the window (360° horizontal, comfortable vertical tilt)
+    view.skyYaw += dx * k * 1.25;
+    view.skyPitch = Math.max(-.22, Math.min(.48, view.skyPitch + dy * k));
+  } else {
+    // Move cabin / airplane viewing angle
+    view.yaw = Math.max(-.55, Math.min(.75, view.yaw + dx * k));
+    view.pitch = Math.max(-.42, Math.min(1.05, view.pitch + dy * k));
+  }
 }
 const pts = new Map();
+let dragMode = 'sky';
 cv.addEventListener('pointerdown', (e) => {
   cv.setPointerCapture(e.pointerId);
   pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 1) {
+    // Inside the window glass (or when window is hidden) -> pan aurora/sky; on the dark cabin/frame -> move plane/cabin angle
+    const onGlass = !frameOn || (window.PLANE.hitWindow ? window.PLANE.hitWindow(e.clientX, e.clientY) : true);
+    dragMode = onGlass ? 'sky' : 'cabin';
+  }
   cv.classList.add('drag');
   hint(false);
   closeFilmMenu();
@@ -315,15 +328,16 @@ cv.addEventListener('pointermove', (e) => {
     return;
   }
   pts.set(e.pointerId, [e.clientX, e.clientY]);
-  look(e.clientX - prev[0], e.clientY - prev[1], view.fov / innerHeight);
+  look(e.clientX - prev[0], e.clientY - prev[1], view.fov / innerHeight, dragMode);
 });
 const up = (e) => { pts.delete(e.pointerId); if (!pts.size) cv.classList.remove('drag'); };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-// Two-finger swipe looks around; trackpad pinch (ctrl + wheel) zooms smoothly in/out
+// Two-finger swipe pans whichever zone the cursor is over (window glass -> aurora, cabin frame -> plane); pinch zooms
 cv.addEventListener('wheel', (e) => {
   e.preventDefault(); hint(false);
-  if (e.ctrlKey) zoomBy(Math.exp(e.deltaY * .01));
-  else look(-e.deltaX, -e.deltaY, .0025 * view.fov / 1.1);
+  if (e.ctrlKey) { zoomBy(Math.exp(e.deltaY * .01)); return; }
+  const onGlass = !frameOn || (window.PLANE.hitWindow ? window.PLANE.hitWindow(e.clientX, e.clientY) : true);
+  look(-e.deltaX, -e.deltaY, .0025 * view.fov / 1.1, onGlass ? 'sky' : 'cabin');
 }, { passive: false });
 
 /* ---- Aurora state ---- */
@@ -373,7 +387,7 @@ $('noteBtn').addEventListener('click', () => $('note').classList.toggle('on'));
 function toggleFs() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
 $('fsBtn').addEventListener('click', toggleFs);
 
-window.PLANE = { view, S, frameOn, draw: null, resize: null, setCabin: null };
+window.PLANE = { view, S, frameOn, draw: null, resize: null, setCabin: null, hitWindow: null };
 // Crisp resolution (1.0x–1.35x CSS pixels) so stars & horizon stay razor-sharp without overheating
 let scale = 1.0;
 function resize() {
@@ -387,7 +401,7 @@ addEventListener('resize', resize); resize();
 function render() {
   gl.uniform2f(U.uRes, cv.width, cv.height);
   gl.uniform1f(U.T, S.time); gl.uniform1f(U.uTm, S.tm); gl.uniform1f(U.uTrav, S.trav);
-  gl.uniform1f(U.uYaw, view.yaw); gl.uniform1f(U.uPitch, view.pitch); gl.uniform1f(U.uFov, view.fov);
+  gl.uniform1f(U.uYaw, view.yaw + view.skyYaw); gl.uniform1f(U.uPitch, view.pitch + view.skyPitch); gl.uniform1f(U.uFov, view.fov);
   gl.uniform1f(U.uSub, S.sub); gl.uniform1f(U.uHold, S.hold); gl.uniform1f(U.uLife, S.life);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (window.PLANE.draw) window.PLANE.draw();
@@ -912,10 +926,22 @@ function buildWindowGlass() {
   return mesh;
 }
 
+const glassMesh = buildWindowGlass();
 cabinGroup.add(buildCabinWallAndBevel());
-cabinGroup.add(buildWindowGlass());
+cabinGroup.add(glassMesh);
 cabinGroup.visible = P.frameOn;
 P.setCabin = (v) => { cabinGroup.visible = v; };
+
+// Exact 3D hit-test against the window glass pane so dragging inside the window pans the aurora/sky
+// while dragging on the cabin wall/frame tilts the airplane/window angle
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+P.hitWindow = (clientX, clientY) => {
+  if (!cabinGroup.visible) return true;
+  ndc.set((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, cam);
+  return raycaster.intersectObject(glassMesh, false).length > 0;
+};
 
 /* =========================================================================
    3. LIGHTING: Exterior twilight/aurora on wing + realistic cold sky bounce
