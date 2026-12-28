@@ -207,7 +207,7 @@ void main(){
     float shade = mix(.35, 1., sst(.0, .5, w.y));                                         // darker towards the body, out of the moonlight
     vec3 diff = (vec3(.09, .105, .15) + vec3(.22, 1., .42) * g * .35) * .55 * shade * panel;
     float dl = length(p - TIP);
-    diff += vec3(1.) * strobe * 2.5 * exp(-dl / 2.5) + vec3(.1, 1., .3) * .05 * exp(-dl / 1.2);
+    diff += vec3(1.) * strobe * .9 * exp(-dl / 2.) + vec3(.1, 1., .3) * .05 * exp(-dl / 1.2);
     diff += vec3(.12, .15, .22) * (1. - sst(.0, .06, w.x)) * step(w.y, 1.) * .5;     // the rounded leading edge catches the moonlight
     diff *= 1. - .4 * sst(.85, 1., w.x) * step(w.y, 1.);
     col = diff + env * fr;
@@ -223,8 +223,8 @@ void main(){
   vec3 L = normalize(TIP + vec3(.3, .1, 0.));
   float ang = acos(clamp(dot(rd, L), -1., 1.)) / (uFov / uRes.y);
   vec2 sd = vec2(dot(rd - L, normalize(cross(L, vec3(0, 1, 0)))), (rd - L).y) / (uFov / uRes.y);
-  col += vec3(.2, 1., .35) * (.9 * exp(-ang * ang / 3.) + .04 * exp(-ang / 6.));
-  col += vec3(1., .97, .92) * strobe * (6. * exp(-ang * ang / 4.) + .5 * exp(-ang / 14.) + .25 * exp(-abs(sd.y) * .6 - abs(sd.x) / 90.) + .25 * exp(-abs(sd.x) * .6 - abs(sd.y) / 90.));
+  col += vec3(.2, 1., .35) * (.6 * exp(-ang * ang / 2.) + .02 * exp(-ang / 6.));
+  col += vec3(1., .97, .92) * strobe * (2.2 * exp(-ang * ang / 2.) + .06 * exp(-ang / 10.));   // a small, sharp white blink, no starburst
   col = 1. - exp(-col * 1.25);
   col = pow(col, vec3(1. / 1.8));
   col += (h21(gl_FragCoord.xy + fract(T * 7.) * 91.) - .5) * .014;
@@ -267,43 +267,45 @@ function rpath(P, rr) {
 }
 function drawFrame() {
   const w = innerWidth, h = innerHeight, cx = w * .5, cy = h * .5;
-  // a cabin window: a tall rounded shape, cut through the beige plastic wall; the blind is pushed up into its slot
-  const hh = h * .88, ww = Math.min(w * .78, hh * 1.05), r = Math.min(ww, hh) * .36;
-  const x0 = cx - ww / 2, y0 = cy - hh / 2, u = hh / 1000;
-  const rr = (k, rad) => { const W = ww * k, Hh = hh * k; return `M${cx - W / 2 + rad} ${cy - Hh / 2}H${cx + W / 2 - rad}A${rad} ${rad} 0 0 1 ${cx + W / 2} ${cy - Hh / 2 + rad}V${cy + Hh / 2 - rad}A${rad} ${rad} 0 0 1 ${cx + W / 2 - rad} ${cy + Hh / 2}H${cx - W / 2 + rad}A${rad} ${rad} 0 0 1 ${cx - W / 2} ${cy + Hh / 2 - rad}V${cy - Hh / 2 + rad}A${rad} ${rad} 0 0 1 ${cx - W / 2 + rad} ${cy - Hh / 2}Z`; };
-  const pane = rr(1, r);
-  let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  let marks = '';
-  for (let i = 0; i < 18; i++) { const x = x0 + ww * rnd(), y = y0 + hh * rnd(), s = u * (.8 + 2.4 * rnd() ** 3); marks += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${s.toFixed(2)}" fill="#e8eeff" fill-opacity="${(.08 + .3 * rnd()).toFixed(2)}"/>`; }
+  // an airliner window: a tall rounded oval of glass, set deep in a thick moulded plastic surround, the cabin dark around it
+  const hh = h * .80, ww = hh * .66, u = hh / 1000;
+  const box = (W, H, rad, dx = 0, dy = 0) => { const X = cx + dx, Y = cy + dy; rad = Math.min(rad, W / 2, H / 2);
+    return `M${X - W / 2 + rad} ${Y - H / 2}H${X + W / 2 - rad}A${rad} ${rad} 0 0 1 ${X + W / 2} ${Y - H / 2 + rad}V${Y + H / 2 - rad}A${rad} ${rad} 0 0 1 ${X + W / 2 - rad} ${Y + H / 2}H${X - W / 2 + rad}A${rad} ${rad} 0 0 1 ${X - W / 2} ${Y + H / 2 - rad}V${Y - H / 2 + rad}A${rad} ${rad} 0 0 1 ${X - W / 2 + rad} ${Y - H / 2}Z`; };
+  const pane = box(ww, hh, ww * .46);
+  const reveal = box(ww + u * 70, hh + u * 70, ww * .5, -u * 6, 0);        // the sloped inner lip, between the trim and the glass
+  const trim = box(ww + u * 150, hh + u * 140, ww * .56, -u * 10, 0);      // the moulded trim ring
+  const trimOut = box(ww + u * 175, hh + u * 165, ww * .6, -u * 10, 0);
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let frost = '';   // the little cluster of ice crystals that grows on the inner pane, through the breather hole
+  for (let i = 0; i < 140; i++) { const t = rnd() * 6.283, d = (rnd() ** 1.6) * ww * .2;
+    const x = cx + ww * .02 + Math.cos(t) * d * 1.2, y = cy + hh * .04 + Math.sin(t) * d * .8, s = u * (.6 + 1.6 * rnd() ** 3);
+    frost += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${s.toFixed(2)}" fill="#dfe8ff" fill-opacity="${(.06 + .22 * rnd() * (1 - d / (ww * .2))).toFixed(2)}"/>`; }
+  for (let i = 0; i < 10; i++) { const x = cx + (rnd() - .5) * ww * .8, y = cy + (rnd() - .5) * hh * .8; frost += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(u * 1.3).toFixed(2)}" fill="#dfe8ff" fill-opacity=".18"/>`; }
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   svg.innerHTML = `
   <defs>
     <mask id="hole"><rect width="${w}" height="${h}" fill="#fff"/><path d="${pane}" fill="#000"/></mask>
     <clipPath id="glassClip"><path d="${pane}"/></clipPath>
-    <radialGradient id="wall" cx="50%" cy="50%" r="70%"><stop offset="45%" stop-color="var(--rimTop)"/><stop offset="100%" stop-color="#050506"/></radialGradient>
-    <linearGradient id="bezel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b3c3f"/><stop offset=".5" stop-color="#1b1c1e"/><stop offset="1" stop-color="#2c2d30"/></linearGradient>
-    <filter id="soft"><feGaussianBlur stdDeviation="${(u * 2.2).toFixed(2)}"/></filter>
-    <filter id="vign"><feGaussianBlur stdDeviation="${(u * 26).toFixed(1)}"/></filter>
-    <filter id="frost" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${(60 / hh).toFixed(4)}" numOctaves="4" seed="9"/>
-      <feColorMatrix values="0 0 0 0 .85  0 0 0 0 .9  0 0 0 0 1  0 0 0 3 -1.9"/></filter>
-    <linearGradient id="frostFade" x1="0" y1="0" x2="0" y2="1"><stop offset=".72" stop-color="#000"/><stop offset=".97" stop-color="#fff"/></linearGradient>
-    <mask id="frostMask"><rect width="${w}" height="${h}" fill="url(#frostFade)"/></mask>
-    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .05 0"/></filter>
+    <radialGradient id="wall" cx="50%" cy="50%" r="60%"><stop offset="30%" stop-color="#121316"/><stop offset="100%" stop-color="#040405"/></radialGradient>
+    <linearGradient id="trimG" x1="0" y1="0" x2="1" y2=".3"><stop offset="0" stop-color="var(--rimTop)"/><stop offset=".45" stop-color="#1c1e22"/><stop offset="1" stop-color="#0e0f11"/></linearGradient>
+    <linearGradient id="revealG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d838d"/><stop offset=".25" stop-color="#3c4048"/><stop offset=".75" stop-color="#1d1f24"/><stop offset="1" stop-color="#4a4f58"/></linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="${(u * 2).toFixed(2)}"/></filter>
+    <filter id="blur8"><feGaussianBlur stdDeviation="${(u * 9).toFixed(1)}"/></filter>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .04 0"/></filter>
   </defs>
   <g mask="url(#hole)">
     <rect width="${w}" height="${h}" fill="url(#wall)"/>
-    <g filter="url(#soft)">
-      <path d="${rr(1.07, r * 1.12)}" fill="url(#bezel)"/>
-      <path d="${rr(1.035, r * 1.06)}" fill="#0b0b0c"/>
-      <rect x="${(cx - ww * .3).toFixed(1)}" y="${(y0 - hh * .055).toFixed(1)}" width="${(ww * .6).toFixed(1)}" height="${(hh * .02).toFixed(1)}" rx="${(hh * .01).toFixed(1)}" fill="#020202"/>
-    </g>
+    <path d="${trimOut}" fill="#000" fill-opacity=".7" filter="url(#blur8)"/>
+    <path d="${trim}" fill="url(#trimG)"/>
+    <path d="${trim}" fill="none" stroke="#8a909a" stroke-opacity=".35" stroke-width="${(u * 2.5).toFixed(1)}" filter="url(#soft)"/>
+    <path d="${reveal}" fill="url(#revealG)"/>
+    <path d="${reveal}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="${(u * 4).toFixed(1)}" filter="url(#soft)"/>
+    <path d="${pane}" fill="none" stroke="#a9b0bb" stroke-opacity=".45" stroke-width="${(u * 7).toFixed(1)}" filter="url(#soft)"/>
     <rect width="${w}" height="${h}" filter="url(#grain)"/>
   </g>
   <g clip-path="url(#glassClip)">
-    <path d="${pane}" fill="none" stroke="#000" stroke-opacity=".8" stroke-width="${(u * 70).toFixed(1)}" filter="url(#vign)"/>
-    <g mask="url(#frostMask)"><rect width="${w}" height="${h}" filter="url(#frost)" opacity=".07"/></g>
-    <circle cx="${cx.toFixed(1)}" cy="${(y0 + hh * .93).toFixed(1)}" r="${(u * 3).toFixed(1)}" fill="#000" fill-opacity=".7" filter="url(#soft)"/>
-    <g filter="url(#soft)" opacity=".8">${marks}</g>
+    <path d="${pane}" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="${(u * 30).toFixed(1)}" filter="url(#blur8)"/>
+    <g filter="url(#soft)" opacity=".9">${frost}</g>
   </g>`;
 }
 let frameOn = !/[?&]noframe\b/.test(q);
@@ -386,7 +388,7 @@ function render() {
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   // the frame's inner edge takes the aurora's light
   { const a = .10 + .14 * S.life + .25 * S.sub;   // the top of the window well catches the light from outside: mostly the Earth's grey-blue, a touch of the aurora's green
-    document.documentElement.style.setProperty('--rimTop', `rgb(${Math.round(22 + 6 * a)},${Math.round(23 + 18 * a)},${Math.round(25 + 8 * a)})`); }
+    document.documentElement.style.setProperty('--rimTop', `rgb(${Math.round(58 + 10 * a)},${Math.round(62 + 40 * a)},${Math.round(70 + 14 * a)})`); }
 }
 function film() {
   const keep = scale; scale = Math.min(2, Math.max(1, devicePixelRatio || 1) * 1.5) / Math.min(devicePixelRatio || 1, 1); resize(); render();
