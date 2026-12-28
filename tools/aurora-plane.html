@@ -6,20 +6,19 @@
 <title>飞机 · 从舷窗看极光</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
-  :root { --fg: #e9e6f2; --dim: rgba(233,230,242,.55); --glow: rgba(90,255,150,0); }
+  :root { --fg: #e9e6f2; --dim: rgba(233,230,242,.55); }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #030407; overflow: hidden; }
   body { color: var(--fg); font-family: "Cormorant Garamond", Georgia, "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", serif; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
   canvas.drag { cursor: grabbing; }
-  #frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity .8s; }
-  #frame.off { opacity: 0; }
+  #wing { pointer-events: none; }
   .mark { position: absolute; top: 20px; left: 24px; margin: 0; pointer-events: none; font-size: 13px; letter-spacing: .18em; color: var(--dim); line-height: 1.6; z-index: 2; }
   .mark b { font-weight: 500; color: var(--fg); }
   .modes { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px; border-radius: 999px; z-index: 2;
-    background: rgba(10,8,20,.45); border: 1px solid rgba(233,230,242,.18); backdrop-filter: blur(6px); }
+    background: rgba(8,10,20,.48); border: 1px solid rgba(233,230,242,.18); backdrop-filter: blur(8px); }
   .modes a { color: var(--dim); text-decoration: none; font-size: 13px; letter-spacing: .1em; padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
-  .modes a[aria-current="page"] { color: var(--fg); background: rgba(233,230,242,.14); }
+  .modes a[aria-current="page"] { color: var(--fg); background: rgba(233,230,242,.15); }
   .modes a:hover { color: var(--fg); }
   .tools { position: absolute; top: 14px; right: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; opacity: .85; max-width: calc(50% - 280px); z-index: 2; }
   .tools button { font: inherit; font-size: 13px; letter-spacing: .08em; color: var(--fg); background: none; border: 0; padding: 8px 8px; cursor: pointer; white-space: nowrap; }
@@ -40,13 +39,12 @@
 </head>
 <body>
 <canvas id="iss" tabindex="0" aria-label="Looking out of an airliner window at the aurora above the clouds. 从飞机舷窗看云层上方的极光。"></canvas>
-<canvas id="wing" aria-hidden="true" style="pointer-events:none"></canvas>
-<svg id="frame" aria-hidden="true"></svg>
+<canvas id="wing" aria-hidden="true"></canvas>
 <p class="mark"><b>在地球另一端，和极光共振</b> · 飞机 Plane</p>
 <nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a><a href="/tools/aurora-plane.html" aria-current="page">飞机 Plane</a><a href="/tools/aurora-iss.html">空间站 Station</a><a href="/tools/aurora-moon.html">月球 Moon</a></nav>
 <div class="tools"><button type="button" id="winBtn" aria-pressed="true" title="Show or hide the window frame 显示或隐藏舷窗 (H)">舷窗 Window</button><button type="button" id="filmBtn" title="Save the view out of the window, no frame or text 保存纯画面 (P)">胶片 Film</button><button type="button" id="noteBtn" title="What am I looking at 这是什么">说明 ?</button><button type="button" id="invBtn" aria-pressed="false" title="Turn the other way when you drag 拖动方向反过来">视角反转 Invert</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button></div>
 <p class="hint on" id="hint">拖动或双指滑动 <span>抬头看</span> · 按住空格再松开 <span>引发亚暴</span></p>
-<p class="note" id="note">你坐在约 11 公里高的客机里，往北看。云层在你脚下，约 8 公里高，被月光照成灰蓝色；极光在你头顶上方 100 到 300 公里，比你高十倍以上，所以它不会因为你飞得高就变近，只是少了云和城市灯光的遮挡。这是一条真实存在的高纬度航线：沿北纬 65 度往西，从挪威海岸飞向冰岛，云缝里偶尔露出的灯光来自真实的夜间灯光地图。翼尖那盏绿灯是右侧航行灯，白光一闪一闪的是防撞频闪灯。</p>
+<p class="note" id="note">你坐在约 11 公里高的客机靠窗座里，往北看。云层在你脚下约 8 公里高，泛着头顶极光的淡绿反光，云缝里偶尔露出北欧海岸的暖色灯光；极光在你头顶上方 100 到 300 公里，垂下带着粉紫下缘的翠绿光幕。这是一条真实的高纬度航线：沿北纬 65 度往西，从挪威海岸飞向冰岛。翼尖一闪一闪的白光是客机的防撞频闪灯。</p>
 <div class="shutter" id="shutter" aria-hidden="true"></div>
 <div class="fallback" id="fallback" hidden><p>这个浏览器打不开 WebGL2。<br><i>WebGL2 is not available in this browser.</i></p></div>
 
@@ -58,11 +56,10 @@ const cv = $('iss');
 const gl = cv.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
 if (!gl) { $('fallback').hidden = false; return; }
 
-/* ---- the whole view is one ray-traced shader, in kilometres:
-   you are in an airliner 11 km up, looking north; a cloud deck lies at 8 km; the aurora is 95 to 330 km up, far above you;
-   the wing (in metres) reaches out below the window. ---- */
+/* ---- Ray-traced sky, twilight horizon, clouds & aurora in kilometres ---- */
 const VS = `#version 300 es
 in vec2 p; out vec2 vUv; void main(){ vUv = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`;
+
 const FS = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
@@ -70,6 +67,7 @@ uniform sampler2D uNight;
 uniform vec2 uRes; uniform float T, uTm, uTrav, uYaw, uPitch, uFov, uSub, uHold, uLife;
 const float R = 6371., H = 11.;
 const vec3 C = vec3(0., -6382., 0.);
+
 float h11(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
 float h21(vec2 p){ p = mod(p, 289.); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h11(i), h11(i + 1.), f); }
@@ -78,112 +76,142 @@ float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
 float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++){ s += a * n2(p); p = p * 2.03 + vec2(5.2, 1.3); a *= .5; } return s; }
 float sst(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
 vec2 sph(vec3 ro, vec3 rd, float r){ vec3 oc = ro - C; float b = dot(oc, rd), c = dot(oc, oc) - r * r, h = b * b - c; if (h < 0.) return vec2(-1.); h = sqrt(h); return vec2(-b - h, -b + h); }
-// a point on the globe -> km east (x) and km north (z) of where the plane started; you fly west
 vec2 surf(vec3 p){ vec3 d = normalize(p - C); return vec2(R * atan(d.x, d.y) + uTrav, -R * atan(d.z, d.y)); }
 
-// the curtains: east-west arcs 150-450 km north of you; in a substorm they surge south, over your head
+// Sweeping, sculptural aurora ribbons positioned at realistic Earth-curvature distances so they fill the window
+// just like the reference photo:
+// Curtain 0: bright sweeping main ribbon hovering right above the wingtip (~370–440 km north, 7–15° elevation)
+// Curtain 1: dramatic diagonal overhead-left curtain curving from mid-sky up into the upper-left corner
+// Curtain 2: softer upper/distant emerald ribbon
 float zc(float x, float k){
-  return 240. + k * 95.
-    + 110. * sin(x * .0024 + k * 2.1 + uTm * .05)
-    + 45. * sin(x * .0071 - k * 1.3 - uTm * .09)
-    + 90. * (n1(x * .002 + k * 9. + uTm * .03) - .5)
-    + uSub * (60. * sin(x * .012 - uTm * .6 + k * 2.) - 210. + k * 40.)
-    + uHold * 40.;
+  if (k < .5) {
+    return 415. - x * .18
+      + 55. * sin(x * .0038 + .5 + uTm * .045)
+      + 26. * sin(x * .011 - 1.1 - uTm * .085)
+      + 40. * (n1(x * .003 + 3. + uTm * .025) - .5)
+      + uSub * (48. * sin(x * .014 - uTm * .55) - 135.)
+      + uHold * 28.;
+  }
+  if (k < 1.5) {
+    // Curves diagonally closer on the left (x < 0) so a huge glowing emerald ribbon sweeps up-left,
+    // while leaving a deep dark starry void in the upper-right sky
+    return 255. + x * .95
+      + 62. * sin(x * .0034 - .8 + uTm * .055)
+      + 24. * sin(x * .0092 + 2.0 - uTm * .09)
+      + 42. * (n1(x * .003 + 11. + uTm * .03) - .5)
+      + uSub * (52. * sin(x * .013 - uTm * .6 + 1.5) - 110.)
+      + uHold * 24.;
+  }
+  return 540.
+    + 85. * sin(x * .0025 + 2.4 + uTm * .04)
+    + 36. * sin(x * .0075 - .6 - uTm * .07)
+    + uSub * (-160.);
 }
+
 vec3 aurora(vec3 ro, vec3 rd, float dither){
-  if (rd.y < -.03) return vec3(0.);
-  vec2 a = sph(ro, rd, R + 330.), b = sph(ro, rd, R + 92.);
+  if (rd.y < -.015) return vec3(0.);
+  vec2 a = sph(ro, rd, R + 340.), b = sph(ro, rd, R + 92.);
   float t0 = max(b.y, 0.), t1 = a.y;
-  const int N = 36;
+  const int N = 46;
   float dt = (t1 - t0) / float(N);
   vec3 acc = vec3(0.);
   for (int i = 0; i < N; i++){
     vec3 p = ro + rd * (t0 + (float(i) + dither) * dt);
     float h = length(p - C) - R;
     vec2 s = surf(p);
-    float dens = 0., red = 0.;
+    float green = 0., core = 0., pink = 0.;
     for (int k = 0; k < 3; k++){
       float fk = float(k);
-      float d = s.y - zc(s.x, fk) - (h - 110.) * .18;
-      float w = (9. + .06 * (h - 100.) + 6. * n1(s.x * .02 + fk * 5.)) * (1. - .3 * uHold);
-      float sheet = exp(-d * d / (2. * w * w)) + .12 * exp(-abs(d) / (w * 2.5));
-      float rays = .3 + 1.2 * pow(n1(s.x * .19 + fk * 17. + uTm * .25), 1.8) * (1. + uSub);
-      float act = sst(.4, .85, n1(s.x * .0014 + 3. + fk + uTm * .012));
-      float lb = 100. + 8. * n1(s.x * .03 + fk * 3.) - 8. * uSub;
-      float vert = sst(lb - 3., lb + 5., h) * exp(-max(h - lb, 0.) / (40. + 25. * uSub));
-      dens += sheet * vert * (1. - .25 * fk) * (.15 + .5 * act + .5 * uSub) * rays;
-      red += exp(-d * d / (8. * w * w)) * sst(160., 220., h) * (1. - sst(300., 330., h)) * (.05 + .9 * act * act + .6 * uSub) * (1. - .3 * fk);
+      float fold = 12. * sin(s.x * .038 + fk * 4. + uTm * .18) * n1(s.x * .012 + fk * 7.);
+      float d = s.y - zc(s.x, fk) - fold - (h - 106.) * .16;
+      float w = (10.5 + .095 * max(h - 100., 0.) + 5.5 * n1(s.x * .02 + fk * 5.)) * (1. - .25 * uHold);
+      float sheet = exp(-d * d / (2. * w * w)) + .24 * exp(-abs(d) / (w * 2.6));
+      float rays = .48 + 1.15 * pow(n1(s.x * .14 + fk * 19. + uTm * .22), 1.6) * (1. + .85 * uSub);
+      float act = sst(.18, .80, n1(s.x * .0016 + 2.2 + fk * 1.7 + uTm * .015));
+      float lb = 100. + 6. * n1(s.x * .032 + fk * 3.) - 6. * uSub;
+      float lowerEdge = sst(lb - 1.0, lb + 4.5, h);
+      float vert = lowerEdge * exp(-max(h - lb, 0.) / (58. + 28. * uSub));
+      float brightBand = lowerEdge * exp(-max(h - lb, 0.) / 14.);
+      // Distinct soft rose-magenta nitrogen emission fringe sitting slightly below the green peak so it stays pink, not white
+      float pinkBand = sst(lb - 8.0, lb - 2.0, h) * (1. - sst(lb - 1.0, lb + 5.5, h));
+      float wgt = k == 0 ? 1.25 : (k == 1 ? 1.15 : 0.50);
+      float energy = (.48 + .65 * act + .65 * uSub) * wgt;
+      green += sheet * vert * energy * rays;
+      core  += exp(-d * d / (1.4 * w * w)) * brightBand * energy * (.65 + .8 * rays);
+      pink  += exp(-d * d / (1.5 * w * w)) * pinkBand * energy * (.7 + .9 * act + .8 * uSub);
     }
-    acc += (vec3(.22, 1., .40) * dens + vec3(1., .12, .45) * red * .08) * dt;
+    vec3 cGreen = mix(vec3(.24, 1.00, .42), vec3(.44, .96, .58), sst(112., 225., h));
+    vec3 cCore  = vec3(.80, 1.00, .84);
+    vec3 cPink  = vec3(1.00, .38, .82);
+    acc += (cGreen * green + cCore * core * .58 + cPink * pink * .85) * dt;
   }
-  return acc * .0075 * (.35 + .9 * uLife) * (1. + 1.1 * uSub);
+  return acc * .0135 * (.56 + .85 * uLife) * (1. + 1.05 * uSub);
 }
+
+// Crisp, sparse pinpoint stars in deep dark night sky
 float stars(vec3 rd){
   float lat = asin(clamp(rd.y, -1., 1.)), lon = atan(rd.z, rd.x), s = 0.;
-  float rows = 420., cell = 1.5708 / rows, fl = lat / cell, ri = floor(fl);
+  float rows = 540., cell = 1.5708 / rows, fl = lat / cell, ri = floor(fl);
   float cols = max(6., floor(rows * 4. * cos((ri + .5) / rows * 1.5708)));
   float fc = (lon / 6.2832 + .5) * cols, ci = floor(fc);
   vec2 id = vec2(ri, ci), c = vec2(.2 + .6 * h21(id + 7.), .2 + .6 * h21(id + 13.));
-  if (h21(id) < .03){
+  if (h21(id) < .016){
     vec2 f = (vec2(fract(fl), fract(fc)) - c) * vec2(cell, 6.2832 / cols * cos(lat));
-    float px = uFov / uRes.y * .6;
-    s = exp(-dot(f, f) / (2. * px * px)) * (.03 + .9 * pow(h21(id + 3.), 7.));
+    float px = uFov / uRes.y * .42;
+    float tw = .82 + .18 * sin(T * (1.5 + 3. * h21(id + 19.)) + h21(id + 23.) * 6.28);
+    s = exp(-dot(f, f) / (2. * px * px)) * (.08 + .92 * pow(h21(id + 3.), 8.)) * tw;
   }
   return s;
 }
-// how much aurora is up there now: it lights the cloud tops and the wing
-float glow(){ return (.03 + .05 * uLife) * (1. + 2.2 * uSub); }
-// the real Earth at night (NASA Black Marble 2012). You fly west along 65N, from the Norwegian coast out over the Norwegian Sea towards Iceland
+
+float glow(){ return (.06 + .08 * uLife) * (1. + 2.0 * uSub); }
+
 vec3 lightsAt(vec2 s){
   float lat = 65.3 + s.y / 111.2, lon = 14. + s.x / (111.2 * cos(radians(lat)));
   vec3 tg = texture(uNight, vec2(fract((lon + 130.) / 180.), (72. - lat) / 36.), .5).rgb;
-  float c = pow(max(tg.r - .6 * tg.b, 0.), 2.2);
-  return mix(vec3(1., .42, .14), vec3(1., .8, .6), sst(.2, .8, c * 6.)) * c * 7.;
+  float c = pow(max(tg.r - .55 * tg.b, 0.), 2.0);
+  // Also add a realistic coastal Nordic town cluster glowing softly through cloud gaps below
+  vec2 townCell = floor(s * .018);
+  vec2 townF = fract(s * .018) - .5;
+  float townMask = step(.86, h21(townCell + 19.)) * exp(-dot(townF, townF) * 28.) * (.5 + .5 * n2(s * .35));
+  float tot = c * 8. + townMask * 2.2;
+  return mix(vec3(1., .52, .16), vec3(1., .88, .68), sst(.15, .9, tot * 1.4)) * tot;
 }
-// below you, the cloud deck at ~8 km: moonlit, tinted by the aurora, with gaps where the ground shows
+
+// Deep obsidian-navy polar night sky so the luminous emerald aurora pops dramatically
+vec3 sky(vec3 rd){
+  float e = max(rd.y, 0.);
+  vec3 zenith  = vec3(.002, .005, .009);
+  vec3 midDark = vec3(.005, .014, .024);
+  vec3 lowGlow = vec3(.018, .052, .062) + vec3(.04, .14, .07) * glow() * 2.2;
+
+  vec3 c = mix(zenith, midDark, exp(-e * 4.5));
+  c = mix(c, lowGlow, exp(-e * 18.0));
+
+  float starMask = sst(.03, .22, e);
+  c += vec3(.92, .96, 1.) * stars(rd) * starMask * 1.15;
+  return c;
+}
+
 vec3 below(vec3 ro, vec3 rd){
   vec2 ch = sph(ro, rd, R + 8.);
   float tc = ch.x;
   vec3 p = ro + rd * tc;
   vec2 s = surf(p);
-  float big = fbm(s * .012 + vec2(4., 1.)), det = fbm(s * .09 + vec2(uTm * .01, 0.));
-  float cov = sst(.36, .52, big * .75 + det * .35);
-  vec3 g = vec3(.001, .0015, .004);
+  float big = fbm(s * .014 + vec2(4., 1.)), det = fbm(s * .09 + vec2(uTm * .008, 0.));
+  float cov = sst(.34, .56, big * .75 + det * .35);
+  vec3 g = vec3(.003, .005, .009);
   vec2 gh = sph(ro, rd, R);
-  if (gh.x > 0.){ vec2 sg = surf(ro + rd * gh.x); g += lightsAt(sg) * (1. - .7 * sst(.3, .5, big)); }   // through the gaps, a little softened
-  float lit = .55 + .45 * det;
-  vec3 cl = vec3(.028, .034, .052) * lit + vec3(.22, 1., .42) * glow() * .22 * (.5 + det);
+  if (gh.x > 0.){ vec2 sg = surf(ro + rd * gh.x); g += lightsAt(sg) * (1. - .68 * sst(.28, .52, big)); }
+  float lit = .52 + .48 * det;
+  // Dark polar cloud tops bathed in soft green aurora bounce light
+  vec3 cl = vec3(.016, .028, .036) * lit + vec3(.22, .95, .44) * glow() * .55 * (.45 + det);
   vec3 col = mix(g, cl, cov);
-  float fog = 1. - exp(-tc / 260.);
-  return mix(col, vec3(.008, .012, .026) + vec3(.22, 1., .42) * glow() * .12, fog);
+  float fog = 1. - exp(-tc / 210.);
+  vec3 hor = vec3(.016, .042, .048) + vec3(.18, .78, .38) * glow() * .35;
+  return mix(col, hor, fog);
 }
-vec3 sky(vec3 rd){
-  float e = max(rd.y, 0.);
-  vec3 c = mix(vec3(.004, .007, .02), vec3(.010, .018, .040), exp(-e * 9.));   // the deep blue band along the horizon, in the moonlight
-  return c + vec3(.92, .94, 1.) * stars(rd) * (1. - exp(-e * 25.)) * .9;
-}
-// the wing, in metres around your eye. Flying west, looking north out of a right-hand window: it reaches out and sweeps back to the right
-const vec3 TIP = vec3(8.6, -.6, -28.);
-float wingHit(vec3 rd, out vec3 n, out vec2 uvw){
-  float best = 1e9;
-  float den = rd.y + .1 * rd.z;
-  if (den < 0.){
-    float t = -3.4 / den; vec3 p = rd * t; float zz = -p.z;
-    if (zz > 3. && zz < 28.){
-      float f = (zz - 3.) / 25., le = mix(-16., 7.6, f), te = mix(-3., 10., f);
-      if (p.x > le && p.x < te){ best = t; n = normalize(vec3(0., 1., -.1)); uvw = vec2((p.x - le) / (te - le), f); }
-    }
-  }
-  if (rd.z < 0.){                                        // the winglet at the tip, standing up
-    float t = 28. / -rd.z; vec3 p = rd * t;
-    float f = (p.y + .6) / 2.2;
-    if (t < best && f > 0. && f < 1.){
-      float le = mix(7.6, 9.4, f), te = mix(10., 10.4, f);
-      if (p.x > le && p.x < te){ best = t; n = vec3(0., 0., 1.); uvw = vec2((p.x - le) / (te - le), 1. + f); }
-    }
-  }
-  return best;
-}
+
 void main(){
   vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
   float f = tan(uFov * .5) * 2.;
@@ -191,38 +219,23 @@ void main(){
   float cp = cos(uPitch), sp = sin(uPitch), cy = cos(uYaw), sy = sin(uYaw);
   rd = vec3(rd.x, rd.y * cp - rd.z * sp, rd.y * sp + rd.z * cp);
   rd = vec3(rd.x * cy + rd.z * sy, rd.y, -rd.x * sy + rd.z * cy);
+
   vec3 ro = vec3(0.);
   float dither = h21(gl_FragCoord.xy + fract(T) * 17.);
-  float strobe = step(fract(T / 1.3), .05) + step(abs(fract(T / 1.3) - .12), .025);   // the double white flash
-  vec3 n; vec2 w;
-  float tw = 1e9;   // the wing is a real 3D model now, drawn by three.js on the canvas above
   vec3 col;
-  if (tw < 1e8){
-    vec3 p = rd * tw;
-    float g = glow();
-    vec3 refl = reflect(rd, n);
-    float fr = .04 + .5 * pow(1. - max(dot(-rd, n), 0.), 5.);
-    vec3 env = vec3(.22, 1., .42) * g * 1.6 * sst(-.05, .4, refl.y) + vec3(.03, .05, .1);   // it mirrors the green sky above it
-    float panel = 1. - .18 * (1. - sst(.0, .02, abs(w.x - .58))) * step(w.y, 1.) - .12 * (1. - sst(.0, .015, abs(w.x - .82))) * step(w.y, 1.)
-                     - .15 * (1. - sst(.0, .01, abs(fract(w.y * 5. + w.x * .3) - .5) - .48)) * step(w.y, 1.) * step(.58, w.x);   // a few panel seams and the flaps
-    float shade = mix(.35, 1., sst(.0, .5, w.y));                                         // darker towards the body, out of the moonlight
-    vec3 diff = (vec3(.09, .105, .15) + vec3(.22, 1., .42) * g * .35) * .55 * shade * panel;
-    float dl = length(p - TIP);
-    diff += vec3(1.) * strobe * .9 * exp(-dl / 2.) + vec3(.1, 1., .3) * .05 * exp(-dl / 1.2);
-    diff += vec3(.12, .15, .22) * (1. - sst(.0, .06, w.x)) * step(w.y, 1.) * .5;     // the rounded leading edge catches the moonlight
-    diff *= 1. - .4 * sst(.85, 1., w.x) * step(w.y, 1.);
-    col = diff + env * fr;
-  } else if (rd.y < -.035){
+  vec2 ch = sph(ro, rd, R + 8.);
+  if (rd.y < -.032 || ch.x > 0.){
     col = below(ro, rd);
   } else {
     col = sky(rd);
-    vec2 ch = sph(ro, rd, R + 8.);
-    if (ch.x > 0.) col = below(ro, rd);
   }
-  if (!(tw < 1e8)) col += aurora(ro, rd, dither);
-  col = 1. - exp(-col * 1.25);
-  col = pow(col, vec3(1. / 1.8));
-  col += (h21(gl_FragCoord.xy + fract(T * 7.) * 91.) - .5) * .014;
+  col += aurora(ro, rd, dither);
+
+  // Clean photographic ACES-like filmic tone mapping
+  col = (col * (2.51 * col + .03)) / (col * (2.43 * col + .59) + .14);
+  col = pow(clamp(col, 0., 1.), vec3(1. / 2.15));
+  // Subtle fine photographic grain
+  col += (h21(gl_FragCoord.xy + fract(T * 7.) * 91.) - .5) * .008;
   o = vec4(col, 1.);
 }`;
 
@@ -235,7 +248,7 @@ const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
 const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 const U = {}; ['uNight', 'uRes', 'T', 'uTm', 'uTrav', 'uYaw', 'uPitch', 'uFov', 'uSub', 'uHold', 'uLife'].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
-// the night map: a black 1x1 until the picture arrives, so the page never waits on it
+
 const nightTex = gl.createTexture();
 gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, nightTex);
 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([2, 3, 10]));
@@ -247,79 +260,19 @@ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new U
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 gl.useProgram(prog); gl.uniform1i(U.uNight, 0);
 
-/* ---- the window: an airliner's cabin window, rounded, set in the plastic wall, with the blind pushed up into its slot, a little frost along the bottom and the breather hole. SVG, so never in a saved picture. ---- */
-const svg = $('frame');
-function rpath(P, rr) {
-  let d = '';
-  for (let i = 0; i < P.length; i++) {
-    const a = P[(i + P.length - 1) % P.length], b = P[i], c = P[(i + 1) % P.length];
-    const u = [a[0] - b[0], a[1] - b[1]], v = [c[0] - b[0], c[1] - b[1]], lu = Math.hypot(...u), lv = Math.hypot(...v);
-    const r = Math.min(rr, lu * .45, lv * .45);
-    const p1 = [b[0] + u[0] / lu * r, b[1] + u[1] / lu * r], p2 = [b[0] + v[0] / lv * r, b[1] + v[1] / lv * r];
-    d += (i ? 'L' : 'M') + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + 'Q' + b[0].toFixed(1) + ' ' + b[1].toFixed(1) + ' ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
-  }
-  return d + 'Z';
-}
-function drawFrame() {
-  const w = innerWidth, h = innerHeight, cx = w * .5, cy = h * .5;
-  // an airliner window: a tall rounded oval of glass, set deep in a thick moulded plastic surround, the cabin dark around it
-  const hh = h * .80, ww = hh * .66, u = hh / 1000;
-  const box = (W, H, rad, dx = 0, dy = 0) => { const X = cx + dx, Y = cy + dy; rad = Math.min(rad, W / 2, H / 2);
-    return `M${X - W / 2 + rad} ${Y - H / 2}H${X + W / 2 - rad}A${rad} ${rad} 0 0 1 ${X + W / 2} ${Y - H / 2 + rad}V${Y + H / 2 - rad}A${rad} ${rad} 0 0 1 ${X + W / 2 - rad} ${Y + H / 2}H${X - W / 2 + rad}A${rad} ${rad} 0 0 1 ${X - W / 2} ${Y + H / 2 - rad}V${Y - H / 2 + rad}A${rad} ${rad} 0 0 1 ${X - W / 2 + rad} ${Y - H / 2}Z`; };
-  const pane = box(ww, hh, ww * .46);
-  const reveal = box(ww + u * 70, hh + u * 70, ww * .5, -u * 6, 0);        // the sloped inner lip, between the trim and the glass
-  const trim = box(ww + u * 150, hh + u * 140, ww * .56, -u * 10, 0);      // the moulded trim ring
-  const trimOut = box(ww + u * 175, hh + u * 165, ww * .6, -u * 10, 0);
-  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  let frost = '';   // the little cluster of ice crystals that grows on the inner pane, through the breather hole
-  for (let i = 0; i < 140; i++) { const t = rnd() * 6.283, d = (rnd() ** 1.6) * ww * .2;
-    const x = cx + ww * .02 + Math.cos(t) * d * 1.2, y = cy + hh * .04 + Math.sin(t) * d * .8, s = u * (.6 + 1.6 * rnd() ** 3);
-    frost += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${s.toFixed(2)}" fill="#dfe8ff" fill-opacity="${(.06 + .22 * rnd() * (1 - d / (ww * .2))).toFixed(2)}"/>`; }
-  for (let i = 0; i < 10; i++) { const x = cx + (rnd() - .5) * ww * .8, y = cy + (rnd() - .5) * hh * .8; frost += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(u * 1.3).toFixed(2)}" fill="#dfe8ff" fill-opacity=".18"/>`; }
-  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  svg.innerHTML = `
-  <defs>
-    <mask id="hole"><rect width="${w}" height="${h}" fill="#fff"/><path d="${pane}" fill="#000"/></mask>
-    <clipPath id="glassClip"><path d="${pane}"/></clipPath>
-    <radialGradient id="wall" cx="50%" cy="50%" r="60%"><stop offset="30%" stop-color="#121316"/><stop offset="100%" stop-color="#040405"/></radialGradient>
-    <linearGradient id="trimG" x1="0" y1="0" x2="1" y2=".3"><stop offset="0" stop-color="var(--rimTop)"/><stop offset=".45" stop-color="#1c1e22"/><stop offset="1" stop-color="#0e0f11"/></linearGradient>
-    <linearGradient id="revealG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d838d"/><stop offset=".25" stop-color="#3c4048"/><stop offset=".75" stop-color="#1d1f24"/><stop offset="1" stop-color="#4a4f58"/></linearGradient>
-    <filter id="soft"><feGaussianBlur stdDeviation="${(u * 2).toFixed(2)}"/></filter>
-    <filter id="blur8"><feGaussianBlur stdDeviation="${(u * 9).toFixed(1)}"/></filter>
-    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .04 0"/></filter>
-  </defs>
-  <g mask="url(#hole)">
-    <rect width="${w}" height="${h}" fill="url(#wall)"/>
-    <path d="${trimOut}" fill="#000" fill-opacity=".7" filter="url(#blur8)"/>
-    <path d="${trim}" fill="url(#trimG)"/>
-    <path d="${trim}" fill="none" stroke="#8a909a" stroke-opacity=".35" stroke-width="${(u * 2.5).toFixed(1)}" filter="url(#soft)"/>
-    <path d="${reveal}" fill="url(#revealG)"/>
-    <path d="${reveal}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="${(u * 4).toFixed(1)}" filter="url(#soft)"/>
-    <path d="${pane}" fill="none" stroke="#a9b0bb" stroke-opacity=".45" stroke-width="${(u * 7).toFixed(1)}" filter="url(#soft)"/>
-    <rect width="${w}" height="${h}" filter="url(#grain)"/>
-  </g>
-  <g clip-path="url(#glassClip)">
-    <path d="${pane}" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="${(u * 30).toFixed(1)}" filter="url(#blur8)"/>
-    <g filter="url(#soft)" opacity=".9">${frost}</g>
-  </g>`;
-}
-let frameOn = !/[?&]noframe\b/.test(q);
-function setFrame(v) { frameOn = v; svg.classList.toggle('off', !v); $('winBtn').setAttribute('aria-pressed', String(v)); }
-$('winBtn').addEventListener('click', () => setFrame(!frameOn));
-setFrame(frameOn);
-
-/* ---- looking: drag to look around, within what you could see from the window ---- */
+/* ---- Looking around: natural passenger head angle ---- */
 const deg = Math.PI / 180;
-const view = { yaw: .12, pitch: 5 * deg, fov: 66 * deg };
+const view = { yaw: 0.08, pitch: 4.5 * deg, fov: 56 * deg };
 { const p = /[?&]view=([-\d.]+)/.exec(q); if (p) view.pitch = +p[1]; const y = /[?&]yaw=([-\d.]+)/.exec(q); if (y) view.yaw = +y[1]; }
-// the same as the walk page: dragging moves the sky with your hand (natural scrolling); "Invert" flips it, and the choice is shared
+
 let inv = false; try { inv = localStorage.getItem('aurora-walk-look') === 'invert'; } catch (e) {}
 function setInv(v) { inv = v; $('invBtn').setAttribute('aria-pressed', String(v)); try { localStorage.setItem('aurora-walk-look', v ? 'invert' : 'grab'); } catch (e) {} }
 setInv(inv); $('invBtn').addEventListener('click', () => setInv(!inv));
+
 function look(dx, dy, k) {
   k *= inv ? -1 : 1;
-  view.yaw = Math.max(-.7, Math.min(1.1, view.yaw + dx * k));
-  view.pitch = Math.max(-.55, Math.min(1.25, view.pitch + dy * k));
+  view.yaw = Math.max(-.55, Math.min(.75, view.yaw + dx * k));
+  view.pitch = Math.max(-.42, Math.min(1.05, view.pitch + dy * k));
 }
 let drag = null;
 cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); drag = [e.clientX, e.clientY]; cv.classList.add('drag'); hint(false); });
@@ -330,12 +283,19 @@ cv.addEventListener('pointermove', (e) => {
 });
 const up = () => { drag = null; cv.classList.remove('drag'); };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-// two-finger swipe on a trackpad (or a mouse wheel) looks around too, as on the walk page
 cv.addEventListener('wheel', (e) => { if (e.ctrlKey) return; e.preventDefault(); hint(false); look(-e.deltaX, -e.deltaY, .0025 * view.fov / 1.1); }, { passive: false });
 
-/* ---- the aurora's state, the same idea as the other pages: hold Space to store energy, let go to set off a substorm ---- */
-const S = { time: test ? 40 : 0, tm: test ? 30 : 0, trav: test ? -60 : 0, hold: 0, holdT: 0, was: false, subA: 0, sub: 0, life: .7, autoT: 50 };
+/* ---- Aurora state ---- */
+const S = { time: test ? 40 : 0, tm: test ? 30 : 0, trav: test ? -60 : 0, hold: 0, holdT: 0, was: false, subA: 0, sub: 0, life: .72, autoT: 50 };
 { const m = /[?&]sub=([\d.]+)/.exec(q); if (m) S.sub = S.subA = +m[1]; }
+let frameOn = !/[?&]noframe\b/.test(q);
+function setFrame(v) {
+  frameOn = v;
+  $('winBtn').setAttribute('aria-pressed', String(v));
+  if (window.PLANE.setCabin) window.PLANE.setCabin(v);
+}
+$('winBtn').addEventListener('click', () => setFrame(!frameOn));
+
 const keys = {};
 addEventListener('keydown', (e) => {
   keys[e.code] = true; if (e.code === 'Space') e.preventDefault();
@@ -346,6 +306,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
 function step(dt) {
   const holding = !!keys.Space;
   if (holding) { S.holdT += dt; hint(false); }
@@ -353,13 +314,12 @@ function step(dt) {
   if (!holding && S.was && S.holdT > .15) S.subA = Math.max(S.subA, .35 + .65 * Math.min(1, S.holdT / 2.5));
   if (!holding) S.holdT = 0;
   S.was = holding;
-  // left alone, the night still has its own substorms now and then
   S.autoT -= dt; if (S.autoT < 0) { S.autoT = 70 + 90 * Math.random(); S.subA = Math.max(S.subA, .5 + .3 * Math.random()); }
   S.subA *= Math.exp(-dt / 1.6);
   S.sub += (S.subA - S.sub) * Math.min(dt * (S.subA > S.sub ? 2.5 : .3), 1);
-  S.life = Math.max(.25, Math.min(1, S.life + dt * (.25 * S.sub + .03 * (.7 - S.life))));
+  S.life = Math.max(.25, Math.min(1, S.life + dt * (.25 * S.sub + .03 * (.72 - S.life))));
   S.time += dt; S.tm += dt * (.6 + .9 * S.sub);
-  S.trav -= dt * .25;             // an airliner at cruise, 250 m/s, flying west
+  S.trav -= dt * .25;
 }
 
 let hintT = 10;
@@ -368,16 +328,17 @@ $('noteBtn').addEventListener('click', () => $('note').classList.toggle('on'));
 function toggleFs() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
 $('fsBtn').addEventListener('click', toggleFs);
 
-window.PLANE = { view, S, draw: null, resize: null };
-let scale = .5;                       // the view is soft anyway (glow, defocus); drawing fewer pixels keeps the fans quiet
+window.PLANE = { view, S, frameOn, draw: null, resize: null, setCabin: null };
+// Crisp resolution (1.0x–1.35x CSS pixels) so stars & horizon stay razor-sharp without overheating
+let scale = 1.0;
 function resize() {
-  const pr = Math.min(devicePixelRatio || 1, 1) * scale;
+  const pr = Math.min(devicePixelRatio || 1, 1.45) * scale;
   cv.width = Math.round(innerWidth * pr); cv.height = Math.round(innerHeight * pr);
-  gl.viewport(0, 0, cv.width, cv.height); drawFrame();
-  if (window.PLANE.resize) window.PLANE.resize(scale);
+  gl.viewport(0, 0, cv.width, cv.height);
+  if (window.PLANE.resize) window.PLANE.resize();
 }
 addEventListener('resize', resize); resize();
-let rimC = '';
+
 function render() {
   gl.uniform2f(U.uRes, cv.width, cv.height);
   gl.uniform1f(U.T, S.time); gl.uniform1f(U.uTm, S.tm); gl.uniform1f(U.uTrav, S.trav);
@@ -385,32 +346,46 @@ function render() {
   gl.uniform1f(U.uSub, S.sub); gl.uniform1f(U.uHold, S.hold); gl.uniform1f(U.uLife, S.life);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (window.PLANE.draw) window.PLANE.draw();
-  // the frame's inner edge takes the aurora's light
-  { const a = .10 + .14 * S.life + .25 * S.sub;   // the top of the window well catches the light from outside: mostly the Earth's grey-blue, a touch of the aurora's green
-    const c = `rgb(${Math.round(58 + 10 * a)},${Math.round(62 + 40 * a)},${Math.round(70 + 14 * a)})`;
-    if (c !== rimC) { rimC = c; document.documentElement.style.setProperty('--rimTop', c); } }   // only when it changes: repainting the blurred SVG frame every frame is costly
 }
+
 function film() {
-  const keep = scale; scale = Math.min(2, Math.max(1, devicePixelRatio || 1) * 1.5) / Math.min(devicePixelRatio || 1, 1); resize(); render();
+  const keepScale = scale, keepFrame = frameOn;
+  scale = 1.35;
+  if (window.PLANE.setCabin) window.PLANE.setCabin(false);
+  resize(); render();
   const d = new Date(), pad = (n) => String(n).padStart(2, '0');
   const out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height;
-  { const c2 = out.getContext('2d'); c2.drawImage(cv, 0, 0); c2.drawImage($('wing'), 0, 0, out.width, out.height); }
-  out.toBlob((b) => { if (b) { const a = document.createElement('a'); a.download = `plane-aurora-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`; a.href = URL.createObjectURL(b); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } }, 'image/png');
-  scale = keep; resize();
+  const c2 = out.getContext('2d');
+  c2.drawImage(cv, 0, 0);
+  c2.drawImage($('wing'), 0, 0, out.width, out.height);
+  out.toBlob((b) => {
+    if (b) {
+      const a = document.createElement('a');
+      a.download = `plane-aurora-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
+      a.href = URL.createObjectURL(b); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+  }, 'image/png');
+  scale = keepScale;
+  if (window.PLANE.setCabin) window.PLANE.setCabin(keepFrame);
+  resize(); render();
   const s = $('shutter'); s.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => s.classList.remove('on')));
 }
 $('filmBtn').addEventListener('click', film);
 
 let last = performance.now(), lastDraw = 0, ft = 33, adaptT = 0;
 function frame(now) {
-  if (!test && now - lastDraw < 40) { requestAnimationFrame(frame); return; }
+  if (!test && now - lastDraw < 30) { requestAnimationFrame(frame); return; }
   lastDraw = now;
   const dt = test ? 0 : Math.min((now - last) / 1000, .1); last = now;
   if (!document.hidden) {
     step(dt); render();
     if (hintT > 0) { hintT -= dt; if (hintT <= 0) hint(false); }
     ft += (dt * 1000 - ft) * .05; adaptT += dt;
-    if (!test && adaptT > 2) { adaptT = 0; const want = ft > 48 ? scale * .85 : ft < 46 ? Math.min(.6, scale * 1.08) : scale; if (Math.abs(want - scale) > .04) { scale = Math.max(.4, want); resize(); } }
+    if (!test && adaptT > 2.5) {
+      adaptT = 0;
+      const want = ft > 44 ? scale * .88 : ft < 34 ? Math.min(1.0, scale * 1.06) : scale;
+      if (Math.abs(want - scale) > .05) { scale = Math.max(.72, want); resize(); }
+    }
   }
   requestAnimationFrame(frame);
 }
@@ -418,60 +393,566 @@ if (test) { hint(false); if (/[?&]note\b/.test(q)) $('note').classList.add('on')
 requestAnimationFrame(frame);
 })();
 </script>
+
 <script type="importmap">{ "imports": { "three": "/assets/vendor/three/three.module.min.js" } }</script>
 <script type="module">
-// the wing: a real airliner model (CC0, Mint "Red Passenger Airliner"), drawn over the shader sky with the same camera
 import * as THREE from 'three';
-import { GLTFLoader } from '/assets/vendor/three/GLTFLoader.js';
-const P = window.PLANE; if (!P) throw new Error('no plane');
+
+const P = window.PLANE;
+if (!P) throw new Error('no plane');
 const cvs = document.getElementById('wing');
-const r = new THREE.WebGLRenderer({ canvas: cvs, alpha: true, antialias: true, preserveDrawingBuffer: true });
-r.setClearColor(0x000000, 0); r.outputColorSpace = THREE.SRGBColorSpace;
-r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1;
+const renderer = new THREE.WebGLRenderer({ canvas: cvs, alpha: true, antialias: true, preserveDrawingBuffer: true });
+renderer.setClearColor(0x000000, 0);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+
 const scene = new THREE.Scene();
-const cam = new THREE.PerspectiveCamera(60, 1, .1, 400); cam.rotation.order = 'YXZ';
-// sky light: the aurora overhead, green; below, the dark cloud deck
-const hemi = new THREE.HemisphereLight(0x4fd08a, 0x05070d, .3); scene.add(hemi);
-const moon = new THREE.DirectionalLight(0x9fb0d8, .25); moon.position.set(-1, 1.2, .4); scene.add(moon);
-const strobe = new THREE.PointLight(0xffffff, 0, 30, 1.6), nav = new THREE.PointLight(0x33ff66, .8, 9, 2);
-scene.add(strobe, nav);
-// the bulbs themselves: tiny soft sprites
-const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.18, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-const spr = (col) => new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-const sNav = spr(0x55ff88), sStr = spr(0xffffff); scene.add(sNav, sStr);
-// you sit by a window on the right side, just ahead of the wingtip's sweep; the plane flies west (−x), so the right wing points north (−z), the way you look
-const SC = 18.8;                                   // the model is ~1.8 units across; an A320-size wing spans ~34 m
-const EYE = new THREE.Vector3(-.118, .11, -.32);   // model coordinates of your eye
-const TIPM = new THREE.Vector3(-.9, .05, -.245);    // the right winglet, where the lights are
-const toWorld = (m) => new THREE.Vector3(-(m.z - EYE.z), m.y - EYE.y, m.x - EYE.x).multiplyScalar(SC);
-const tip = toWorld(TIPM);
-nav.position.copy(tip).add(new THREE.Vector3(0, .3, .2)); strobe.position.copy(tip).add(new THREE.Vector3(.4, .2, 0));
-sNav.position.copy(tip).add(new THREE.Vector3(-.3, .1, -.2)); sStr.position.copy(tip).add(new THREE.Vector3(.3, .1, -.2));
-let loaded = 0;
-new GLTFLoader().load('/assets/models/red-airliner.glb', (g) => {
-  const m = g.scene; m.scale.setScalar(SC); m.rotation.y = -Math.PI / 2;
-  m.position.copy(toWorld(new THREE.Vector3(0, 0, 0)));
-  m.traverse((o) => { if (o.isMesh) { o.material.roughness = .45; o.material.metalness = .1; } });
-  scene.add(m); loaded = 1; P.draw && P.draw();
-});
-let lastKey = '';
-P.resize = (scale) => { const pr = Math.min(devicePixelRatio || 1, 1) * .8; /* fixed and modest: a full Retina canvas is not cheap */ r.setPixelRatio(pr); r.setSize(innerWidth, innerHeight, false); lastKey = ''; cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
-P.resize(.75);
+const cam = new THREE.PerspectiveCamera(56, 1, 0.03, 500);
+cam.rotation.order = 'YXZ';
+
+/* =========================================================================
+   1. PRECISION 3D AIRLINER WING (Clean pearl-white paint, NACA airfoil,
+      blended sharklet, panel lines, flap seams & "NO STEP" stencil)
+   ========================================================================= */
+function makeWingTextures() {
+  const W = 2048, H = 1024;
+  const alb = document.createElement('canvas'); alb.width = W; alb.height = H;
+  const ctx = alb.getContext('2d');
+
+  // Smooth cool-white / pale-silver aircraft paint base
+  const baseGrad = ctx.createLinearGradient(0, 0, W, 0);
+  baseGrad.addColorStop(0.0, '#dce2ec');
+  baseGrad.addColorStop(0.14, '#e6ebf3');
+  baseGrad.addColorStop(0.70, '#dfe5ee');
+  baseGrad.addColorStop(1.0, '#d2dae6');
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle metallic polished leading edge (u: 0 -> 0.075)
+  const leGrad = ctx.createLinearGradient(0, 0, W * 0.085, 0);
+  leGrad.addColorStop(0.0, '#c8d2e0');
+  leGrad.addColorStop(0.55, '#eef3fa');
+  leGrad.addColorStop(1.0, '#d7dfea');
+  ctx.fillStyle = leGrad;
+  ctx.fillRect(0, 0, W * 0.085, H);
+
+  // Subtle darker walkway / center wing-box tonal variation
+  ctx.fillStyle = 'rgba(130, 145, 168, 0.09)';
+  ctx.fillRect(W * 0.22, 0, W * 0.44, H);
+
+  // Crisp chordwise & spanwise panel seams
+  ctx.strokeStyle = 'rgba(38, 48, 66, 0.42)';
+  ctx.lineWidth = 2.0;
+  // Leading edge slat seam
+  ctx.beginPath(); ctx.moveTo(W * 0.085, 0); ctx.lineTo(W * 0.085, H); ctx.stroke();
+  // Main spar / inspection panel lines
+  for (const u of [0.22, 0.46, 0.68, 0.74]) {
+    ctx.strokeStyle = u >= 0.68 ? 'rgba(22, 30, 46, 0.68)' : 'rgba(55, 66, 86, 0.28)';
+    ctx.lineWidth = u >= 0.68 ? 2.6 : 1.5;
+    ctx.beginPath(); ctx.moveTo(W * u, 0); ctx.lineTo(W * u, H); ctx.stroke();
+  }
+  // Spanwise rib seams & spoiler/flap divisions
+  for (let i = 1; i < 16; i++) {
+    const y = (i / 16) * H;
+    ctx.strokeStyle = 'rgba(48, 58, 76, 0.24)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(W * 0.085, y); ctx.lineTo(W * 0.68, y); ctx.stroke();
+    // Spoiler / flap panel gaps (darker)
+    ctx.strokeStyle = 'rgba(18, 25, 40, 0.52)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(W * 0.68, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+
+  // Subtle inspection hatches near wing root
+  ctx.strokeStyle = 'rgba(52, 62, 82, 0.34)';
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.ellipse(W * (0.31 + i * 0.065), H * 0.12, 16, 10, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Iconic "NO STEP" boundary line & stencil near inboard flap area (just like reference photo!)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(26, 34, 50, 0.72)';
+  ctx.lineWidth = 2.6;
+  ctx.strokeRect(W * 0.695, H * 0.025, W * 0.28, H * 0.42);
+  ctx.fillStyle = 'rgba(24, 32, 48, 0.78)';
+  ctx.font = '700 26px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const frac of [0.09, 0.21, 0.34]) {
+    ctx.save();
+    ctx.translate(W * 0.77, H * frac);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText('NO STEP', 0, 0);
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // Roughness map (polished metallic LE = glossy, painted wing = silky satin)
+  const rough = document.createElement('canvas'); rough.width = 1024; rough.height = 512;
+  const rctx = rough.getContext('2d');
+  rctx.fillStyle = '#5a5a5a'; // ~0.35 roughness satin paint
+  rctx.fillRect(0, 0, 1024, 512);
+  rctx.fillStyle = '#2a2a2a'; // glossy polished leading edge
+  rctx.fillRect(0, 0, 88, 512);
+  // Subtle micro-variation across panels
+  for (let i = 0; i < 24; i++) {
+    rctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)';
+    rctx.fillRect(88, (i / 24) * 512, 936, 512 / 24);
+  }
+
+  // Bump map for panel seams
+  const bump = document.createElement('canvas'); bump.width = W; bump.height = H;
+  const bctx = bump.getContext('2d');
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, W, H);
+  bctx.strokeStyle = '#303030';
+  bctx.lineWidth = 3;
+  for (const u of [0.085, 0.22, 0.46, 0.68, 0.74]) {
+    bctx.beginPath(); bctx.moveTo(W * u, 0); bctx.lineTo(W * u, H); bctx.stroke();
+  }
+  for (let i = 1; i < 16; i++) {
+    const y = (i / 16) * H;
+    bctx.beginPath(); bctx.moveTo(W * 0.68, y); bctx.lineTo(W, y); bctx.stroke();
+  }
+
+  const map = new THREE.CanvasTexture(alb); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const roughnessMap = new THREE.CanvasTexture(rough); roughnessMap.anisotropy = 4;
+  const bumpMap = new THREE.CanvasTexture(bump); bumpMap.anisotropy = 4;
+  return { map, roughnessMap, bumpMap };
+}
+
+// Loft a smooth supercritical NACA-like airfoil wing + curved blended winglet (A350/B787 style)
+function buildAirlinerWing() {
+  const group = new THREE.Group();
+  const { map, roughnessMap, bumpMap } = makeWingTextures();
+  // Smooth off-white / satin aircraft paint (clean & soft, no harsh plastic glare)
+  const wingMat = new THREE.MeshStandardMaterial({
+    map, roughnessMap, bumpMap, bumpScale: 0.008,
+    roughness: 0.68, metalness: 0.06
+  });
+
+  // Airfoil cross-section profile (x in [0,1] from leading edge to trailing edge)
+  const profPts = 36;
+  const profile = [];
+  for (let i = 0; i <= profPts; i++) {
+    const theta = (i / profPts) * Math.PI * 2;
+    const x = 0.5 * (1 - Math.cos(theta)); // 0 at LE, 1 at TE
+    const side = theta <= Math.PI ? 1 : -1;
+    // NACA 2412-like thickness + gentle camber
+    const yt = 5 * 0.115 * (0.2969 * Math.sqrt(Math.max(x, 0)) - 0.1260 * x - 0.3516 * x * x + 0.2843 * x * x * x - 0.1015 * x * x * x * x);
+    const yc = 0.022 * Math.sin(Math.PI * Math.pow(x, 0.85));
+    profile.push([x, yc + side * yt]);
+  }
+
+  // Span stations: s in [0, 1] for main wing (root to tip), then [1..1.22] smoothly curving upward into blended winglet
+  const stations = [];
+  const mainSteps = 28;
+  for (let i = 0; i <= mainSteps; i++) {
+    const t = i / mainSteps;
+    const z = -0.9 - t * 21.5; // extends outward along -Z (north)
+    const chord = THREE.MathUtils.lerp(7.6, 2.05, Math.pow(t, 0.88));
+    // Swept back toward +X (aft/right) as it goes out
+    const leX = -4.2 + t * 8.4 + Math.pow(t, 2.2) * 1.1;
+    // Natural upward cruise wing-flex dihedral
+    const y = -1.65 + t * 0.95 + Math.pow(t, 2.4) * 1.15;
+    const thick = THREE.MathUtils.lerp(1.22, 0.72, t);
+    stations.push({ z, leX, y, chord, thick, roll: 0, v: t });
+  }
+  // Curved blended sharklet / winglet
+  const wlSteps = 12;
+  const base = stations[stations.length - 1];
+  for (let i = 1; i <= wlSteps; i++) {
+    const u = i / wlSteps;
+    const ang = u * (Math.PI * 0.44); // curves upward ~79 deg
+    const R = 1.95;
+    const z = base.z - Math.sin(ang) * R * 0.75;
+    const y = base.y + (1 - Math.cos(ang)) * R + u * u * 1.25;
+    const chord = THREE.MathUtils.lerp(base.chord, 0.68, Math.pow(u, 0.85));
+    const leX = base.leX + u * 2.15;
+    stations.push({ z, leX, y, chord, thick: 0.55, roll: ang, v: 1 });
+  }
+
+  const pos = [], uvs = [], idx = [];
+  const ringLen = profile.length;
+  for (let si = 0; si < stations.length; si++) {
+    const st = stations[si];
+    const cr = Math.cos(st.roll), sr = Math.sin(st.roll);
+    for (let pi = 0; pi < ringLen; pi++) {
+      const [px, py] = profile[pi];
+      const lx = st.leX + px * st.chord;
+      const ly = py * st.chord * st.thick;
+      // Rotate local thickness normal along winglet bend
+      const wy = st.y + ly * cr;
+      const wz = st.z + ly * sr;
+      pos.push(lx, wy, wz);
+      uvs.push(px, st.v);
+    }
+  }
+  for (let si = 0; si < stations.length - 1; si++) {
+    for (let pi = 0; pi < ringLen - 1; pi++) {
+      const a = si * ringLen + pi;
+      const b = (si + 1) * ringLen + pi;
+      const c = (si + 1) * ringLen + (pi + 1);
+      const d = si * ringLen + (pi + 1);
+      idx.push(a, b, d, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const wingMesh = new THREE.Mesh(geo, wingMat);
+  group.add(wingMesh);
+
+  // Subtle aerodynamic flap-track fairings (canoes) tucked cleanly underneath the wing
+  const fairingMat = new THREE.MeshStandardMaterial({ color: 0xc2ccd8, roughness: 0.55, metalness: 0.1 });
+  for (const t of [0.24, 0.46, 0.68]) {
+    const z = -0.9 - t * 21.5;
+    const chord = THREE.MathUtils.lerp(7.6, 2.05, Math.pow(t, 0.88));
+    const leX = -4.2 + t * 8.4 + Math.pow(t, 2.2) * 1.1;
+    const y = -1.65 + t * 0.95 + Math.pow(t, 2.4) * 1.15;
+    const fGeo = new THREE.CapsuleGeometry(0.14 * (1 - t * 0.4), chord * 0.34, 8, 14);
+    fGeo.rotateZ(Math.PI / 2);
+    const fMesh = new THREE.Mesh(fGeo, fairingMat);
+    fMesh.position.set(leX + chord * 0.84, y - 0.44, z);
+    group.add(fMesh);
+  }
+
+  // Wingtip lights position (at the sharklet tip)
+  const tipStation = stations[stations.length - 1];
+  const tipPos = new THREE.Vector3(tipStation.leX + 0.32, tipStation.y + 0.08, tipStation.z - 0.06);
+  return { group, tipPos };
+}
+
+const { group: wingGroup, tipPos } = buildAirlinerWing();
+wingGroup.position.set(-1.35, 0, 0);
+tipPos.x -= 1.35;
+scene.add(wingGroup);
+
+/* =========================================================================
+   2. 3D SCULPTED CABIN WINDOW, BEVEL BOUNCE LIGHT, FROSTED GLASS & SEATBACK
+      (Directly inspired by the photographic cabin depth & rim light of Ref 1)
+   ========================================================================= */
+const cabinGroup = new THREE.Group();
+// Framed comfortably with natural cabin perspective: full sculpted oval window + left seatback silhouette
+cabinGroup.position.set(0.03, 0.0, -0.82);
+cabinGroup.rotation.set(0.01, -0.22, 0.02);
+scene.add(cabinGroup);
+
+// Rounded-oval window opening helper
+function ovalPoints(rx, ry, n = 96, pow = 2.45) {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const x = Math.sign(ca) * Math.pow(Math.abs(ca), 2 / pow) * rx;
+    const y = Math.sign(sa) * Math.pow(Math.abs(sa), 2 / pow) * ry;
+    pts.push([x, y]);
+  }
+  return pts;
+}
+
+// Build deep, smoothly-beveled 3D moulded plastic window reveal (like a real B787/A350 cabin wall)
+function buildCabinWallAndBevel() {
+  const g = new THREE.Group();
+  const rx0 = 0.215, ry0 = 0.295; // inner glass aperture
+
+  // Outer cabin wall plane with oval hole (deep dark matte cabin interior)
+  const wallShape = new THREE.Shape();
+  wallShape.moveTo(-2.4, -1.8);
+  wallShape.lineTo(2.4, -1.8);
+  wallShape.lineTo(2.4, 1.8);
+  wallShape.lineTo(-2.4, 1.8);
+  wallShape.closePath();
+
+  const outerRim = ovalPoints(rx0 + 0.068, ry0 + 0.072, 96, 2.45);
+  const hole = new THREE.Path();
+  outerRim.forEach(([x, y], i) => i ? hole.lineTo(x, y) : hole.moveTo(x, y));
+  hole.closePath();
+  wallShape.holes.push(hole);
+
+  const wallGeo = new THREE.ShapeGeometry(wallShape, 1);
+  const wallMat = new THREE.MeshStandardMaterial({
+    color: 0x050608, roughness: 0.95, metalness: 0.0
+  });
+  const wallMesh = new THREE.Mesh(wallGeo, wallMat);
+  wallMesh.position.z = 0.095;
+  g.add(wallMesh);
+
+  // Multi-ring lofted 3D bevel tunnel (from outer moulded trim ring -> deep inner recess -> glass seal)
+  const rings = [
+    { dx: 0.076, dy: 0.080, z: 0.095, lit: 0.02 },
+    { dx: 0.064, dy: 0.068, z: 0.104, lit: 0.05 }, // subtle raised moulded trim lip
+    { dx: 0.048, dy: 0.052, z: 0.098, lit: 0.14 },
+    { dx: 0.032, dy: 0.035, z: 0.076, lit: 0.42 },
+    { dx: 0.018, dy: 0.020, z: 0.045, lit: 0.82 }, // inner curved bevel catches bright cold sky light!
+    { dx: 0.008, dy: 0.010, z: 0.016, lit: 0.96 },
+    { dx: 0.002, dy: 0.003, z: -0.012, lit: 0.72 },
+    { dx: 0.000, dy: 0.000, z: -0.042, lit: 0.25 }, // inner glass frame edge
+  ];
+  const segs = 112;
+  const pos = [], col = [], idx = [];
+  for (let r = 0; r < rings.length; r++) {
+    const { dx, dy, z, lit } = rings[r];
+    const pts = ovalPoints(rx0 + dx, ry0 + dy, segs, 2.45);
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      pos.push(pts[i][0], pts[i][1], z);
+      // Directional bounce light: bright silver-blue on left/lower-left inner bevel, velvet shadow on right & outer cabin wall
+      const leftSide = Math.max(0, -Math.cos(a) * 0.85 - Math.sin(a) * 0.35 + 0.22);
+      const v = 0.035 + lit * (0.08 + 0.92 * Math.pow(Math.min(1, leftSide), 1.35));
+      col.push(v * 0.88, v * 0.94, v * 1.04);
+    }
+  }
+  for (let r = 0; r < rings.length - 1; r++) {
+    for (let i = 0; i < segs; i++) {
+      const ni = (i + 1) % segs;
+      const a = r * segs + i;
+      const b = r * segs + ni;
+      const c = (r + 1) * segs + ni;
+      const d = (r + 1) * segs + i;
+      idx.push(a, c, b, a, d, c);
+    }
+  }
+  const bevelGeo = new THREE.BufferGeometry();
+  bevelGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  bevelGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  bevelGeo.setIndex(idx);
+  bevelGeo.computeVertexNormals();
+
+  // Smooth off-white moulded aircraft cabin plastic with baked contact-shadow + directional bounce shading
+  const bevelMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, vertexColors: true, roughness: 0.34, metalness: 0.04, side: THREE.DoubleSide
+  });
+  const bevelMesh = new THREE.Mesh(bevelGeo, bevelMat);
+  g.add(bevelMesh);
+
+  // Dark rubber gasket seal right around the glass pane
+  const sealGeo = new THREE.BufferGeometry();
+  const sPos = [], sIdx = [];
+  const sRings = [
+    { dx: 0.006, dy: 0.007, z: -0.016 },
+    { dx: -0.002, dy: -0.002, z: -0.022 },
+    { dx: -0.002, dy: -0.002, z: -0.038 },
+  ];
+  for (let r = 0; r < sRings.length; r++) {
+    const pts = ovalPoints(rx0 + sRings[r].dx, ry0 + sRings[r].dy, segs, 2.45);
+    for (let i = 0; i < segs; i++) sPos.push(pts[i][0], pts[i][1], sRings[r].z);
+  }
+  for (let r = 0; r < sRings.length - 1; r++) {
+    for (let i = 0; i < segs; i++) {
+      const ni = (i + 1) % segs;
+      const a = r * segs + i, b = r * segs + ni, c = (r + 1) * segs + ni, d = (r + 1) * segs + i;
+      sIdx.push(a, c, b, a, d, c);
+    }
+  }
+  sealGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+  sealGeo.setIndex(sIdx);
+  sealGeo.computeVertexNormals();
+  const sealMesh = new THREE.Mesh(sealGeo, new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.75, side: THREE.DoubleSide }));
+  g.add(sealMesh);
+
+  // Foreground seatback / tray-table silhouette on the left (smooth matte silhouette like Ref 1)
+  const seatShape = new THREE.Shape();
+  seatShape.moveTo(-1.1, -0.9);
+  seatShape.lineTo(-0.30, -0.9);
+  seatShape.quadraticCurveTo(-0.25, -0.25, -0.275, 0.14);
+  seatShape.quadraticCurveTo(-0.29, 0.25, -0.43, 0.30);
+  seatShape.lineTo(-1.1, 0.55);
+  seatShape.closePath();
+  const seatGeo = new THREE.ExtrudeGeometry(seatShape, { depth: 0.06, curveSegments: 48, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.018, bevelSegments: 10 });
+  const seatMat = new THREE.MeshStandardMaterial({ color: 0x07080b, roughness: 0.88, metalness: 0.0 });
+  const seatMesh = new THREE.Mesh(seatGeo, seatMat);
+  seatMesh.position.set(0.01, -0.02, 0.22);
+  seatMesh.rotation.y = 0.26;
+  g.add(seatMesh);
+
+  return g;
+}
+
+// Procedural fine frost crystals, micro-scratches & breather hole on double-pane acrylic window
+function buildWindowGlass() {
+  const S = 1024;
+  const c = document.createElement('canvas'); c.width = S; c.height = S;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, S, S);
+
+  let seed = 42;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+  // Delicate clustered frost / ice condensation specks near center-lower pane (just like Ref 1!)
+  for (let i = 0; i < 650; i++) {
+    const a = rnd() * Math.PI * 2;
+    const rad = Math.pow(rnd(), 1.75) * 190;
+    const x = S * 0.49 + Math.cos(a) * rad * 1.15;
+    const y = S * 0.55 + Math.sin(a) * rad * 0.72;
+    const r = 0.5 + Math.pow(rnd(), 3.2) * 2.1;
+    const alpha = (0.04 + 0.32 * rnd()) * (1 - rad / 210);
+    ctx.fillStyle = `rgba(220, 234, 255, ${alpha.toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  // Sparse fine dust & specular specks across whole pane
+  for (let i = 0; i < 140; i++) {
+    const x = S * (0.1 + 0.8 * rnd());
+    const y = S * (0.1 + 0.8 * rnd());
+    const r = 0.4 + rnd() * 1.1;
+    ctx.fillStyle = `rgba(225, 238, 255, ${(0.04 + 0.16 * rnd()).toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  // Hairline acrylic micro-scratches catching grazing sky light
+  ctx.lineWidth = 0.7;
+  for (let i = 0; i < 28; i++) {
+    const x = S * (0.15 + 0.7 * rnd()), y = S * (0.15 + 0.7 * rnd());
+    const ang = rnd() * Math.PI * 2, len = 14 + rnd() * 55;
+    ctx.strokeStyle = `rgba(210, 228, 255, ${(0.025 + 0.045 * rnd()).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + Math.cos(ang + .15) * len * .5, y + Math.sin(ang + .15) * len * .5, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+    ctx.stroke();
+  }
+  // Soft inner edge glass reflection / condensation rim
+  const rim = ctx.createRadialGradient(S * 0.46, S * 0.52, S * 0.28, S * 0.5, S * 0.5, S * 0.5);
+  rim.addColorStop(0, 'rgba(180,210,255,0)');
+  rim.addColorStop(0.82, 'rgba(170,205,255,0.03)');
+  rim.addColorStop(1, 'rgba(195,220,255,0.14)');
+  ctx.fillStyle = rim;
+  ctx.fillRect(0, 0, S, S);
+
+  // Tiny authentic breather hole near the bottom of the inner pane
+  ctx.strokeStyle = 'rgba(190, 210, 235, 0.35)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(S * 0.5, S * 0.90, 4.2, 0, Math.PI * 2); ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+
+  const shape = new THREE.Shape();
+  const pts = ovalPoints(0.217, 0.297, 80, 2.45);
+  pts.forEach(([x, y], i) => i ? shape.lineTo(x, y) : shape.moveTo(x, y));
+  shape.closePath();
+  const geo = new THREE.ShapeGeometry(shape);
+  // Normalize UVs to [0, 1]
+  const pos = geo.attributes.position;
+  const uvs = [];
+  for (let i = 0; i < pos.count; i++) {
+    uvs.push(pos.getX(i) / (0.217 * 2) + 0.5, pos.getY(i) / (0.297 * 2) + 0.5);
+  }
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex, transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.NormalBlending
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.z = -0.024;
+  return mesh;
+}
+
+cabinGroup.add(buildCabinWallAndBevel());
+cabinGroup.add(buildWindowGlass());
+cabinGroup.visible = P.frameOn;
+P.setCabin = (v) => { cabinGroup.visible = v; };
+
+/* =========================================================================
+   3. LIGHTING: Exterior twilight/aurora on wing + realistic cold sky bounce
+      illuminating the left/bottom inner curve of the 3D window bezel
+   ========================================================================= */
+// Ambient night sky + dark cloud bounce for the clean white exterior wing
+const wingHemi = new THREE.HemisphereLight(0x8fd6b4, 0x0b1018, 0.72);
+scene.add(wingHemi);
+
+// Crisp moonlight key light so the white wing stays cleanly lit, silky & luminous at night
+const moonKey = new THREE.DirectionalLight(0xe6f0ff, 0.85);
+moonKey.position.set(-14, 18, -12);
+scene.add(moonKey);
+
+// Rich emerald aurora overhead light washing the white wing surface softly in green-mint
+const auroraLight = new THREE.DirectionalLight(0x5eff8c, 0.75);
+auroraLight.position.set(-4, 18, -20);
+scene.add(auroraLight);
+
+// Dedicated cabin window rim-bounce lights placed just outside the window shining back onto the left & bottom bevel
+const bevelSkyBounce = new THREE.PointLight(0xcde2d8, 0.78, 1.5, 1.5);
+bevelSkyBounce.position.set(0.20, -0.04, -0.76);
+cabinGroup.add(bevelSkyBounce);
+
+const bevelLowBounce = new THREE.PointLight(0xd8e8e2, 0.24, 1.1, 1.8);
+bevelLowBounce.position.set(0.06, 0.16, -0.74);
+cabinGroup.add(bevelLowBounce);
+
+const bevelAuroraBounce = new THREE.PointLight(0x5eff8c, 0.22, 1.25, 1.7);
+bevelAuroraBounce.position.set(0.12, 0.12, -0.76);
+cabinGroup.add(bevelAuroraBounce);
+
+// Pure WHITE wingtip position light + crisp double-flash WHITE anti-collision strobe (no green/red tint)
+const wingtipPosLight = new THREE.PointLight(0xf2f7ff, 1.8, 8, 2);
+const strobeLight = new THREE.PointLight(0xffffff, 0, 26, 1.55);
+wingtipPosLight.position.copy(tipPos).add(new THREE.Vector3(-0.18, -0.10, 0.18));
+strobeLight.position.copy(tipPos).add(new THREE.Vector3(-0.12, -0.06, 0.22));
+scene.add(wingtipPosLight, strobeLight);
+
+const dotTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.16, 'rgba(240,248,255,0.75)');
+  gr.addColorStop(0.45, 'rgba(210,235,255,0.18)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+const makeSprite = (col) => new THREE.Sprite(new THREE.SpriteMaterial({
+  map: dotTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true
+}));
+const sPos = makeSprite(0xf4f9ff), sStr = makeSprite(0xffffff);
+// Place crisp white light right at the winglet leading-edge base like a real airliner strobe housing
+sPos.position.copy(tipPos).add(new THREE.Vector3(-0.55, -0.55, 0.42));
+sStr.position.copy(tipPos).add(new THREE.Vector3(-0.55, -0.55, 0.42));
+scene.add(sPos, sStr);
+
+/* =========================================================================
+   4. RENDER SYNC
+   ========================================================================= */
+P.resize = () => {
+  const pr = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(pr);
+  renderer.setSize(innerWidth, innerHeight, false);
+  cam.aspect = innerWidth / innerHeight;
+  cam.updateProjectionMatrix();
+};
+P.resize();
+
 P.draw = () => {
   const v = P.view, S = P.S, T = S.time;
-  cam.fov = v.fov * 180 / Math.PI; cam.updateProjectionMatrix();
+  cam.fov = v.fov * 180 / Math.PI;
+  cam.updateProjectionMatrix();
   cam.rotation.set(v.pitch, v.yaw, 0);
-  const g = (.03 + .05 * S.life) * (1 + 2.2 * S.sub);
-  hemi.intensity = .04 + g * .6;
-  const f = (T / 1.3) % 1, fl = (f < .05 ? 1 : 0) + (Math.abs(f - .12) < .025 ? 1 : 0);   // the double white flash
-  strobe.intensity = fl * 60; sStr.material.opacity = fl; sStr.scale.setScalar(1.6);
-  sNav.scale.setScalar(.9); sNav.material.opacity = .9;
-  // the wing only changes when you look around, the light changes or the strobe blinks: skip the redraw otherwise
-  const key = [v.yaw.toFixed(4), v.pitch.toFixed(4), v.fov.toFixed(4), fl, Math.round(hemi.intensity * 200), loaded].join();
-  if (key === lastKey) return; lastKey = key;
-  r.render(scene, cam);
+
+  // Subtle head parallax when turning your gaze inside the cabin
+  cabinGroup.position.x = 0.03 + (v.yaw - 0.08) * 0.045;
+  cabinGroup.position.y = 0.0 + (v.pitch - 0.078) * 0.035;
+
+  // Dynamic emerald aurora lighting on white wing & window bevel
+  const g = (.06 + .09 * S.life) * (1 + 2.1 * S.sub);
+  auroraLight.intensity = 0.52 + g * 2.8;
+  bevelAuroraBounce.intensity = 0.14 + g * 0.95;
+
+  // Pure white steady wingtip beacon + crisp double-flash white strobe
+  const f = (T / 1.45) % 1;
+  const fl = (f < 0.045 ? 1 : 0) + (Math.abs(f - 0.12) < 0.024 ? 1 : 0);
+  strobeLight.intensity = fl * 20;
+  sStr.material.opacity = fl * 0.95;
+  sStr.scale.setScalar(1.65);
+  sPos.scale.setScalar(0.55);
+  sPos.material.opacity = 0.92;
+
+  renderer.render(scene, cam);
 };
 P.draw();
 </script>

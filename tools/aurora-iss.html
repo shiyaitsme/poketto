@@ -6,20 +6,19 @@
 <title>空间站 · 从舷窗看地球的极光</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
-  :root { --fg: #e9e6f2; --dim: rgba(233,230,242,.55); --glow: rgba(90,255,150,0); }
+  :root { --fg: #e9e6f2; --dim: rgba(233,230,242,.55); }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #010204; overflow: hidden; }
   body { color: var(--fg); font-family: "Cormorant Garamond", Georgia, "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", serif; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
   canvas.drag { cursor: grabbing; }
-  #frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity .8s; }
-  #frame.off { opacity: 0; }
+  #cupola { pointer-events: none; }
   .mark { position: absolute; top: 20px; left: 24px; margin: 0; pointer-events: none; font-size: 13px; letter-spacing: .18em; color: var(--dim); line-height: 1.6; z-index: 2; }
   .mark b { font-weight: 500; color: var(--fg); }
   .modes { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px; border-radius: 999px; z-index: 2;
-    background: rgba(10,8,20,.45); border: 1px solid rgba(233,230,242,.18); backdrop-filter: blur(6px); }
+    background: rgba(8,10,20,.48); border: 1px solid rgba(233,230,242,.18); backdrop-filter: blur(8px); }
   .modes a { color: var(--dim); text-decoration: none; font-size: 13px; letter-spacing: .1em; padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
-  .modes a[aria-current="page"] { color: var(--fg); background: rgba(233,230,242,.14); }
+  .modes a[aria-current="page"] { color: var(--fg); background: rgba(233,230,242,.15); }
   .modes a:hover { color: var(--fg); }
   .tools { position: absolute; top: 14px; right: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; opacity: .85; max-width: calc(50% - 280px); z-index: 2; }
   .tools button { font: inherit; font-size: 13px; letter-spacing: .08em; color: var(--fg); background: none; border: 0; padding: 8px 8px; cursor: pointer; white-space: nowrap; }
@@ -39,13 +38,13 @@
 </style>
 </head>
 <body>
-<canvas id="iss" tabindex="0" aria-label="Looking out of a space station window at the Earth and the aurora. 从空间站舷窗看地球和极光。"></canvas>
-<svg id="frame" aria-hidden="true"></svg>
+<canvas id="iss" tabindex="0" aria-label="Looking out of the ISS Cupola windows at the Earth and the aurora. 从空间站穹顶舱舷窗看地球和极光。"></canvas>
+<canvas id="cupola" aria-hidden="true"></canvas>
 <p class="mark"><b>在地球另一端，和极光共振</b> · 空间站 Station</p>
 <nav class="modes" aria-label="模式 Mode"><a href="/tools/aurora-world.html">漫步 Walk</a><a href="/tools/aurora-art.html">共振 Resonate</a><a href="/tools/aurora-plane.html">飞机 Plane</a><a href="/tools/aurora-iss.html" aria-current="page">空间站 Station</a><a href="/tools/aurora-moon.html">月球 Moon</a></nav>
-<div class="tools"><button type="button" id="winBtn" aria-pressed="true" title="Show or hide the window frame 显示或隐藏舷窗 (H)">舷窗 Window</button><button type="button" id="filmBtn" title="Save the view out of the window, no frame or text 保存纯画面 (P)">胶片 Film</button><button type="button" id="noteBtn" title="What am I looking at 这是什么">说明 ?</button><button type="button" id="invBtn" aria-pressed="false" title="Turn the other way when you drag 拖动方向反过来">视角反转 Invert</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button></div>
-<p class="hint on" id="hint">拖动或双指滑动 <span>环顾</span> · 按住空格再松开 <span>引发亚暴</span></p>
-<p class="note" id="note">你在约 420 公里高的空间站里，比极光还高。下面是夜里的北半球：橙色的是城市灯光，被月光照亮的是云；绿色的帘幕从约 100 公里一直立到两三百公里，顶上那一截发红，是高层稀薄的氧原子。地球边缘那条细细的光带是大气层：橙色和绿色来自 90 公里左右的气辉，一圈淡蓝是被光照到的低层空气。空间站每秒飞 7.7 公里，所以地面一直在慢慢往后退。</p>
+<div class="tools"><button type="button" id="winBtn" aria-pressed="true" title="Show or hide the Cupola window frame 显示或隐藏穹顶舷窗 (H)">舷窗 Window</button><button type="button" id="filmBtn" title="Save the view out of the window, no frame or text 保存纯画面 (P)">胶片 Film</button><button type="button" id="noteBtn" title="What am I looking at 这是什么">说明 ?</button><button type="button" id="invBtn" aria-pressed="false" title="Turn the other way when you drag 拖动方向反过来">视角反转 Invert</button><button type="button" id="fsBtn" title="Fullscreen 全屏 (F)">全屏 Full</button></div>
+<p class="hint on" id="hint">拖动或双指滑动 <span>环顾穹顶舱</span> · 按住空格再松开 <span>引发亚暴</span></p>
+<p class="note" id="note">你在约 420 公里高的国际空间站穹顶舱（Cupola）里，透过环绕式梯形观测窗俯瞰地球。下面是夜里的北半球：橙金色蛛网是城市灯光，淡灰蓝是被月光照亮的云；绿色的极光帘幕从约 100 公里一直立到两三百公里，顶上那一截发红是高层稀薄的氧原子。地球边缘那条细细的亮线是大气层气辉。空间站每秒飞 7.7 公里，地面一直在脚下缓缓后退。</p>
 <div class="shutter" id="shutter" aria-hidden="true"></div>
 <div class="fallback" id="fallback" hidden><p>这个浏览器打不开 WebGL2。<br><i>WebGL2 is not available in this browser.</i></p></div>
 
@@ -57,9 +56,7 @@ const cv = $('iss');
 const gl = cv.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
 if (!gl) { $('fallback').hidden = false; return; }
 
-/* ---- the whole view is one ray-traced shader, in kilometres:
-   you are 420 km up; the Earth (6371 km) is below you; the aurora is a shell of curtains 95 to 330 km up,
-   a few hundred km to the north; a thin airglow layer sits at 90 to 100 km; the night side is lit only by the Moon, the cities and the aurora. ---- */
+/* ---- Ray-traced orbital Earth, airglow limb & aurora curtains from 420 km altitude ---- */
 const VS = `#version 300 es
 in vec2 p; out vec2 vUv; void main(){ vUv = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`;
 const FS = `#version 300 es
@@ -69,6 +66,7 @@ uniform sampler2D uNight;
 uniform vec2 uRes; uniform float T, uTm, uTrav, uYaw, uPitch, uFov, uSub, uHold, uLife;
 const float R = 6371., H = 420.;
 const vec3 C = vec3(0., -6791., 0.);
+
 float h11(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
 float h21(vec2 p){ p = mod(p, 289.); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h11(i), h11(i + 1.), f); }
@@ -77,71 +75,71 @@ float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
 float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++){ s += a * n2(p); p = p * 2.03 + vec2(5.2, 1.3); a *= .5; } return s; }
 float sst(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
 vec2 sph(vec3 ro, vec3 rd, float r){ vec3 oc = ro - C; float b = dot(oc, rd), c = dot(oc, oc) - r * r, h = b * b - c; if (h < 0.) return vec2(-1.); h = sqrt(h); return vec2(-b - h, -b + h); }
-// a point near the north of the globe -> km east (x) and km north (z) along the surface; you fly east
 vec2 surf(vec3 p){ vec3 d = normalize(p - C); return vec2(R * atan(d.x, d.y) + uTrav, -R * atan(d.z, d.y)); }
 
-// the curtains: the oval runs east-west 500-900 km north of the ground track, folding, with a few parallel arcs
 float zc(float x, float k){
-  return 820. + k * 85.
-    + 150. * sin(x * .0021 + k * 2.1 + uTm * .05)
-    + 55. * sin(x * .0064 - k * 1.3 - uTm * .09)
+  return 790. + k * 88.
+    + 150. * sin(x * .0022 + k * 2.1 + uTm * .05)
+    + 58. * sin(x * .0066 - k * 1.3 - uTm * .09)
     + 110. * (n1(x * .0018 + k * 9. + uTm * .03) - .5)
-    + uSub * (70. * sin(x * .011 - uTm * .6 + k * 2.) + (k - 1.) * 60.)    // substorm: the arcs fold and spread
-    - uHold * 60.;                                                            // growth phase: they drift equatorward and thin
+    + uSub * (72. * sin(x * .011 - uTm * .6 + k * 2.) + (k - 1.) * 62.)
+    - uHold * 55.;
 }
+
 vec3 aurora(vec3 ro, vec3 rd, float tg, float dither){
-  vec2 a = sph(ro, rd, R + 330.);
+  vec2 a = sph(ro, rd, R + 335.);
   if (a.y < 0.) return vec3(0.);
   vec2 b = sph(ro, rd, R + 92.);
   float t0 = max(a.x, 0.), t1 = b.x > 0. ? b.x : a.y;
   if (tg > 0.) t1 = min(t1, tg);
-  const int N = 40;
+  const int N = 44;
   float dt = (t1 - t0) / float(N);
   vec3 acc = vec3(0.);
   for (int i = 0; i < N; i++){
     vec3 p = ro + rd * (t0 + (float(i) + dither) * dt);
     float h = length(p - C) - R;
     vec2 s = surf(p);
-    float dens = 0., red = 0.;
+    float dens = 0., core = 0., red = 0.;
     for (int k = 0; k < 3; k++){
       float fk = float(k);
-      float d = s.y - zc(s.x, fk) - (h - 110.) * .18;                           // lean along the field lines
-      float w = (5. + .045 * (h - 100.) + 4. * n1(s.x * .02 + fk * 5.)) * (1. - .3 * uHold);
-      float sheet = exp(-d * d / (2. * w * w)) + .10 * exp(-abs(d) / (w * 2.5));
-      float rays = .35 + 1.1 * pow(n1(s.x * .21 + fk * 17. + uTm * .25), 1.8) * (1. + uSub);   // vertical rays
-      float pat = sst(.25, .65, n1(s.x * .0035 + fk * 5. + uTm * .04));       // brighter and fainter stretches
-      float lb = 102. + 8. * n1(s.x * .03 + fk * 3.) - 10. * uSub;            // ragged lower border, lower in a substorm
-      float vert = sst(lb - 3., lb + 5., h) * exp(-max(h - lb, 0.) / (38. + 25. * uSub));
-      float act = sst(.5, .85, n1(s.x * .0011 + 3. + uTm * .012));               // one or two active stretches, like the photo
-      float amp = (1. - .25 * fk) * (.12 + .5 * pat + 2.4 * act) * rays;
+      float d = s.y - zc(s.x, fk) - (h - 110.) * .18;
+      float w = (5.5 + .048 * max(h - 100., 0.) + 4.2 * n1(s.x * .02 + fk * 5.)) * (1. - .28 * uHold);
+      float sheet = exp(-d * d / (2. * w * w)) + .14 * exp(-abs(d) / (w * 2.6));
+      float rays = .38 + 1.18 * pow(n1(s.x * .20 + fk * 17. + uTm * .24), 1.75) * (1. + uSub);
+      float pat = sst(.22, .65, n1(s.x * .0035 + fk * 5. + uTm * .04));
+      float lb = 101. + 7. * n1(s.x * .03 + fk * 3.) - 9. * uSub;
+      float low = sst(lb - 2.5, lb + 4.5, h);
+      float vert = low * exp(-max(h - lb, 0.) / (42. + 25. * uSub));
+      float rim = low * exp(-max(h - lb, 0.) / 12.);
+      float act = sst(.44, .84, n1(s.x * .0012 + 3. + uTm * .012));
+      float amp = (1. - .22 * fk) * (.18 + .55 * pat + 2.4 * act) * rays;
       dens += sheet * vert * amp;
-      float wr = w * 2.2, sr = exp(-d * d / (2. * wr * wr));
-      red += sr * sst(160., 220., h) * (1. - sst(300., 330., h)) * (.05 + 1.6 * act * act) * (1. - .3 * fk);   // the red tops
+      core += exp(-d * d / (1.5 * w * w)) * rim * amp * .55;
+      float wr = w * 2.1, sr = exp(-d * d / (2. * wr * wr));
+      red += sr * sst(155., 215., h) * (1. - sst(300., 335., h)) * (.12 + 1.8 * act * act + .9 * uSub) * (1. - .28 * fk);
     }
-    acc += (vec3(.22, 1., .40) * dens + vec3(1., .10, .42) * red * .09) * dt;
+    acc += (vec3(.20, 1., .42) * dens + vec3(.75, 1., .82) * core + vec3(1., .14, .44) * red * .16) * dt;
   }
-  return acc * .0068 * (.35 + .9 * uLife) * (1. + 1.3 * uSub);
+  return acc * .0082 * (.42 + .9 * uLife) * (1. + 1.25 * uSub);
 }
-// how much aurora stands above a point on the ground: it lights the clouds and snow under it
+
 float column(vec2 s){
   float c = 0.;
   for (int k = 0; k < 3; k++){ float d = s.y - zc(s.x, float(k)); c += exp(-d * d / 4000.) * (1. - .25 * float(k)); }
   return c;
 }
+
 vec3 ground(vec3 p, vec3 rd){
   vec2 s = surf(p);
   vec3 n = normalize(p - C);
-  // the real Earth at night (NASA Black Marble 2012, 36-72N, 130W-50E). You fly east along 42N, from Iowa past Chicago and the Great Lakes
-  // over the Great Lakes and the North Atlantic to Europe; the aurora oval hangs 600 km to the north.
   float lat = 42. + s.y / 111.2, lon = -91. + s.x / (111.2 * cos(radians(lat)));
   vec2 uv = vec2(fract((lon + 130.) / 180.), (72. - lat) / 36.);
   vec3 tx = pow(texture(uNight, uv).rgb, vec3(2.2));
-  float city = max(tx.r - .55 * tx.b, 0.);                                        // the warm lights; the map's blue is only terrain
+  float city = max(tx.r - .55 * tx.b, 0.);
   float terr = tx.b;
-  float cl = fbm(s * .0042 + vec2(uTm * .002, 0.)), cloud = sst(.66, .9, cl) * (.7 + .3 * n2(s * .03));
-  vec3 base = vec3(.35, .45, .8) * terr * .05;
-  // the map is ~5 km a pixel; near you, break its glow into separate towns and streetlights where (and only where) it has light
-  vec3 raw = texture(uNight, uv).rgb, tg = texture(uNight, uv, 3.5).rgb;        // tg: a blurred copy, the glow around a city
+  float cl = fbm(s * .0042 + vec2(uTm * .002, 0.)), cloud = sst(.64, .89, cl) * (.7 + .3 * n2(s * .03));
+  vec3 base = vec3(.28, .40, .78) * terr * .045;
+  vec3 raw = texture(uNight, uv).rgb, tg = texture(uNight, uv, 3.5).rgb;
   float halo = pow(max(tg.r - .6 * tg.b, 0.), 2.2);
   float dens = sst(.04, .35, max(raw.r - .6 * raw.b, 0.)) + .5 * sst(.04, .3, max(tg.r - .6 * tg.b, 0.));
   vec2 g = s / 3., gi = floor(g), gf = fract(g);
@@ -150,37 +148,40 @@ vec3 ground(vec3 p, vec3 rd){
     vec2 c = gi + vec2(i, j);
     if (h21(c) > 1. - .7 * dens){
       vec2 o = vec2(h21(c + 3.), h21(c + 7.)) + vec2(i, j) - gf;
-      float sz = .16 + .2 * pow(h21(c + 5.), 6.);
+      float sz = .15 + .19 * pow(h21(c + 5.), 6.);
       pts += exp(-dot(o, o) / (sz * sz)) * (.3 + 2. * pow(h21(c + 9.), 4.));
     }
   }
-  float lights = (city * 5. + halo * 3. + pts * dens * 1.4) * (1. - .85 * cloud);
-  vec3 col = base + mix(vec3(1., .42, .14), vec3(1., .85, .7), sst(.8, 3., lights)) * lights;   // the brightest cores burn whiter
-  float moon = .007 * (.6 + .4 * dot(n, normalize(vec3(.4, 1., .3))));
-  col = mix(col, vec3(.55, .55, .75) * moon * 2.2, cloud);                       // moonlit cloud tops
-  col += vec3(.20, .95, .45) * column(s) * (.006 + .02 * cloud) * (.35 + .9 * uLife) * (1. + uSub);   // the aurora's own light on the ground
+  float lights = (city * 5.2 + halo * 3.2 + pts * dens * 1.5) * (1. - .85 * cloud);
+  vec3 col = base + mix(vec3(1., .46, .15), vec3(1., .88, .72), sst(.75, 2.8, lights)) * lights;
+  float moon = .008 * (.6 + .4 * dot(n, normalize(vec3(.4, 1., .3))));
+  col = mix(col, vec3(.48, .54, .76) * moon * 2.2, cloud);
+  col += vec3(.22, .98, .48) * column(s) * (.009 + .028 * cloud) * (.38 + .9 * uLife) * (1. + uSub);
   return col;
 }
-// path length through a thin shell (r0..r1) along the ray, first crossing only if the ray hits the ground
+
 float shellPath(vec3 ro, vec3 rd, float r0, float r1, bool hit){
   vec3 oc = ro - C; float tc = -dot(oc, rd); float b2 = dot(oc, oc) - tc * tc;
   float L1 = sqrt(max(r1 * r1 - b2, 0.)), L0 = sqrt(max(r0 * r0 - b2, 0.));
   if (tc < 0.) return 0.;
   return hit ? (L1 - L0) : 2. * (L1 - L0);
 }
+
+// Razor-sharp pinpoint stars in deep vacuum of space
 float stars(vec3 rd){
   float lat = asin(clamp(rd.y, -1., 1.)), lon = atan(rd.z, rd.x), s = 0.;
-  float rows = 420., cell = 1.5708 / rows, fl = lat / cell, ri = floor(fl);
+  float rows = 540., cell = 1.5708 / rows, fl = lat / cell, ri = floor(fl);
   float cols = max(6., floor(rows * 4. * cos((ri + .5) / rows * 1.5708)));
   float fc = (lon / 6.2832 + .5) * cols, ci = floor(fc);
   vec2 id = vec2(ri, ci), c = vec2(.2 + .6 * h21(id + 7.), .2 + .6 * h21(id + 13.));
-  if (h21(id) < .045){
+  if (h21(id) < .032){
     vec2 f = (vec2(fract(fl), fract(fc)) - c) * vec2(cell, 6.2832 / cols * cos(lat));
-    float px = uFov / uRes.y * .7;
-    s = exp(-dot(f, f) / (2. * px * px)) * (.03 + .9 * pow(h21(id + 3.), 7.));
+    float px = uFov / uRes.y * .44;
+    s = exp(-dot(f, f) / (2. * px * px)) * (.05 + .95 * pow(h21(id + 3.), 8.));
   }
   return s;
 }
+
 void main(){
   vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
   float f = tan(uFov * .5) * 2.;
@@ -197,21 +198,22 @@ void main(){
     vec3 p = ro + rd * e.x;
     col = ground(p, rd);
     float mu = max(dot(normalize(p - C), -rd), 0.);
-    col = mix(col, vec3(.02, .03, .07), (1. - sst(.0, .15, mu)) * .35);        // the thick air near the limb
+    col = mix(col, vec3(.018, .034, .085), (1. - sst(.0, .15, mu)) * .38);
   } else {
-    col = vec3(.92, .94, 1.) * stars(rd) * .9;
+    col = vec3(.92, .95, 1.) * stars(rd) * 1.05;
   }
-  // the limb: blue from the sunlit side far to the east, then the airglow layers seen edge-on
   vec3 oc = -C; float tc = dot(oc, rd); float b = sqrt(max(dot(oc, oc) - tc * tc, 0.)) - R;
-  float limb = hit ? exp(-max(dot(normalize(rd * e.x - C), -rd), 0.) * 14.) : (tc > 0. ? exp(-b / 14.) : 0.);   // only right at the edge of the disc
+  float limb = hit ? exp(-max(dot(normalize(rd * e.x - C), -rd), 0.) * 14.) : (tc > 0. ? exp(-b / 13.) : 0.);
   float east = .25 + .75 * sst(-.6, .9, rd.x);
-  col += vec3(.10, .22, .65) * limb * east * (hit ? .5 : .9) * .35;
+  col += vec3(.12, .28, .78) * limb * east * (hit ? .55 : 1.0) * .42;
   float na = shellPath(ro, rd, R + 86., R + 92., hit), ox = shellPath(ro, rd, R + 94., R + 101., hit);
-  col += vec3(1., .45, .2) * na * .00011 + vec3(.5, 1., .35) * ox * .00004;
+  col += vec3(1., .48, .20) * na * .00014 + vec3(.45, 1., .38) * ox * .000055;
   col += aurora(ro, rd, hit ? e.x : -1., dither);
-  col = 1. - exp(-col * 1.25);
-  col = pow(col, vec3(1. / 1.8));
-  col += (h21(gl_FragCoord.xy + fract(T * 7.) * 91.) - .5) * .012;              // a little sensor grain
+
+  // Clean ACES filmic tone mapping
+  col = (col * (2.51 * col + .03)) / (col * (2.43 * col + .59) + .14);
+  col = pow(clamp(col, 0., 1.), vec3(1. / 2.1));
+  col += (h21(gl_FragCoord.xy + fract(T * 7.) * 91.) - .5) * .008;
   o = vec4(col, 1.);
 }`;
 
@@ -224,7 +226,7 @@ const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
 const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 const U = {}; ['uNight', 'uRes', 'T', 'uTm', 'uTrav', 'uYaw', 'uPitch', 'uFov', 'uSub', 'uHold', 'uLife'].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
-// the night map: a black 1x1 until the picture arrives, so the page never waits on it
+
 const nightTex = gl.createTexture();
 gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, nightTex);
 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([2, 3, 10]));
@@ -236,90 +238,19 @@ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new U
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 gl.useProgram(prog); gl.uniform1i(U.uNight, 0);
 
-/* ---- the window: the view from inside a cupola, the station's bay of windows. A big centre pane and, at the sides, the neighbouring panes
-   seen at an angle, with thick frames between them. Your eyes are focused on the Earth, so the frame is out of focus: a soft, dark
-   silhouette. The window sits deep in a thick wall; the inner walls of that well catch the light coming up from the Earth and the aurora
-   (the only light here), the top of the well more than the bottom. The glass is two panes, with a faint second edge and a little dust.
-   The frame is SVG, so it is never in a saved picture. ---- */
-const svg = $('frame');
-function rpath(P, rr) {
-  let d = '';
-  for (let i = 0; i < P.length; i++) {
-    const a = P[(i + P.length - 1) % P.length], b = P[i], c = P[(i + 1) % P.length];
-    const u = [a[0] - b[0], a[1] - b[1]], v = [c[0] - b[0], c[1] - b[1]], lu = Math.hypot(...u), lv = Math.hypot(...v);
-    const r = Math.min(rr, lu * .45, lv * .45);
-    const p1 = [b[0] + u[0] / lu * r, b[1] + u[1] / lu * r], p2 = [b[0] + v[0] / lv * r, b[1] + v[1] / lv * r];
-    d += (i ? 'L' : 'M') + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + 'Q' + b[0].toFixed(1) + ' ' + b[1].toFixed(1) + ' ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
-  }
-  return d + 'Z';
-}
-function drawFrame() {
-  const w = innerWidth, h = innerHeight, cx = w * .5, cy = h * .5;
-  const ww = Math.min(w * .86, h * 1.6), hh = Math.min(h * .8, ww * .62);
-  const x0 = cx - ww / 2, y0 = cy - hh / 2, inset = ww * .035, r = ww * .085;
-  // a rounded window seen a little from below and to one side, like the photos: the top edge slightly narrower
-  const P = [[x0 + inset, y0], [x0 + ww - inset * .4, y0 + hh * .02], [x0 + ww, y0 + hh], [x0 + inset * .3, y0 + hh * .985]];
-  const grow = (k) => P.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]);
-  const pane = rpath(P, r), u = ww / 1000;
-  // fine scratches and specks on the glass, fixed per window size
-  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  let marks = '';
-  for (let i = 0; i < 9; i++) {
-    const x = x0 + ww * (.1 + .8 * rnd()), y = y0 + hh * (.08 + .84 * rnd()), a = rnd() * Math.PI, l = u * (20 + 90 * rnd());
-    marks += `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x + Math.cos(a) * l).toFixed(1)}" y2="${(y + Math.sin(a) * l * .3).toFixed(1)}" stroke="#dfe8ff" stroke-opacity="${(.03 + .05 * rnd()).toFixed(3)}" stroke-width=".7"/>`;
-  }
-  for (let i = 0; i < 26; i++) {
-    const x = x0 + ww * rnd(), y = y0 + hh * rnd(), s = u * (.8 + 2.2 * rnd() ** 3);
-    marks += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${s.toFixed(2)}" fill="#e8eeff" fill-opacity="${(.10 + .35 * rnd()).toFixed(2)}"/>`;
-  }
-  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  svg.innerHTML = `
-  <defs>
-    <mask id="hole"><rect width="${w}" height="${h}" fill="#fff"/><path d="${pane}" fill="#000"/></mask>
-    <clipPath id="glassClip"><path d="${pane}"/></clipPath>
-    <radialGradient id="cabin" cx="50%" cy="50%" r="75%"><stop offset="55%" stop-color="#07080a"/><stop offset="100%" stop-color="#010101"/></radialGradient>
-    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="var(--rimTop)"/><stop offset=".22" stop-color="#9aa3ae"/><stop offset=".4" stop-color="#3a3e44"/>
-      <stop offset=".62" stop-color="#1c1e22"/><stop offset=".82" stop-color="#6d747d"/><stop offset="1" stop-color="#24272b"/></linearGradient>
-    <filter id="soft"><feGaussianBlur stdDeviation="${(u * 1.1).toFixed(2)}"/></filter>
-    <filter id="vign"><feGaussianBlur stdDeviation="${(u * 22).toFixed(1)}"/></filter>
-    <filter id="smudge" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${(3.2 / ww).toFixed(5)} ${(5 / ww).toFixed(5)}" numOctaves="4" seed="4"/>
-      <feColorMatrix values="0 0 0 0 .82  0 0 0 0 .87  0 0 0 0 .95  0 0 0 3.2 -1.75"/></filter>
-    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .55  0 0 0 .06 0"/></filter>
-  </defs>
-  <g mask="url(#hole)">
-    <rect width="${w}" height="${h}" fill="url(#cabin)"/>
-    <path d="${rpath(grow(1.035), r * 1.12)}" fill="#030304"/>
-    <g filter="url(#soft)">
-      <path d="${rpath(grow(1.028), r * 1.1)}" fill="none" stroke="url(#metal)" stroke-width="${(u * 9).toFixed(1)}"/>
-      <path d="${rpath(grow(1.012), r * 1.04)}" fill="none" stroke="#0a0b0d" stroke-width="${(u * 7).toFixed(1)}"/>
-      <path d="${rpath(grow(1.004), r * 1.01)}" fill="none" stroke="url(#metal)" stroke-opacity=".55" stroke-width="${(u * 1.6).toFixed(1)}"/>
-    </g>
-    <rect width="${w}" height="${h}" filter="url(#grain)"/>
-  </g>
-  <g clip-path="url(#glassClip)">
-    <path d="${pane}" fill="none" stroke="#000" stroke-opacity=".85" stroke-width="${(u * 60).toFixed(1)}" filter="url(#vign)"/>
-    <rect width="${w}" height="${h}" filter="url(#smudge)" opacity=".05"/>
-    <g filter="url(#soft)" opacity=".9">${marks}</g>
-  </g>`;
-}
-let frameOn = !/[?&]noframe\b/.test(q);
-function setFrame(v) { frameOn = v; svg.classList.toggle('off', !v); $('winBtn').setAttribute('aria-pressed', String(v)); }
-$('winBtn').addEventListener('click', () => setFrame(!frameOn));
-setFrame(frameOn);
-
-/* ---- looking: drag to look around, within what you could see from the window ---- */
+/* ---- Looking around inside the Cupola ---- */
 const deg = Math.PI / 180;
-const view = { yaw: 0, pitch: -27 * deg, fov: 58 * deg };
+const view = { yaw: 0, pitch: -24 * deg, fov: 60 * deg };
 { const p = /[?&]view=([-\d.]+)/.exec(q); if (p) view.pitch = +p[1]; const y = /[?&]yaw=([-\d.]+)/.exec(q); if (y) view.yaw = +y[1]; }
-// the same as the walk page: dragging moves the sky with your hand (natural scrolling); "Invert" flips it, and the choice is shared
+
 let inv = false; try { inv = localStorage.getItem('aurora-walk-look') === 'invert'; } catch (e) {}
 function setInv(v) { inv = v; $('invBtn').setAttribute('aria-pressed', String(v)); try { localStorage.setItem('aurora-walk-look', v ? 'invert' : 'grab'); } catch (e) {} }
 setInv(inv); $('invBtn').addEventListener('click', () => setInv(!inv));
+
 function look(dx, dy, k) {
   k *= inv ? -1 : 1;
   view.yaw = Math.max(-1.1, Math.min(1.1, view.yaw + dx * k));
-  view.pitch = Math.max(-1.35, Math.min(.25, view.pitch + dy * k));
+  view.pitch = Math.max(-1.25, Math.min(.22, view.pitch + dy * k));
 }
 let drag = null;
 cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); drag = [e.clientX, e.clientY]; cv.classList.add('drag'); hint(false); });
@@ -330,12 +261,20 @@ cv.addEventListener('pointermove', (e) => {
 });
 const up = () => { drag = null; cv.classList.remove('drag'); };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-// two-finger swipe on a trackpad (or a mouse wheel) looks around too, as on the walk page
 cv.addEventListener('wheel', (e) => { if (e.ctrlKey) return; e.preventDefault(); hint(false); look(-e.deltaX, -e.deltaY, .0025 * view.fov / 1.1); }, { passive: false });
 
-/* ---- the aurora's state, the same idea as the other pages: hold Space to store energy, let go to set off a substorm ---- */
-const S = { time: test ? 40 : 0, tm: test ? 30 : 0, trav: test ? 900 : 0, hold: 0, holdT: 0, was: false, subA: 0, sub: 0, life: .7, autoT: 50 };
+/* ---- Aurora state ---- */
+const S = { time: test ? 40 : 0, tm: test ? 30 : 0, trav: test ? 900 : 0, hold: 0, holdT: 0, was: false, subA: 0, sub: 0, life: .72, autoT: 50 };
 { const m = /[?&]sub=([\d.]+)/.exec(q); if (m) S.sub = S.subA = +m[1]; }
+
+let frameOn = !/[?&]noframe\b/.test(q);
+function setFrame(v) {
+  frameOn = v;
+  $('winBtn').setAttribute('aria-pressed', String(v));
+  if (window.ISS.setCupola) window.ISS.setCupola(v);
+}
+$('winBtn').addEventListener('click', () => setFrame(!frameOn));
+
 const keys = {};
 addEventListener('keydown', (e) => {
   keys[e.code] = true; if (e.code === 'Space') e.preventDefault();
@@ -346,6 +285,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
 function step(dt) {
   const holding = !!keys.Space;
   if (holding) { S.holdT += dt; hint(false); }
@@ -353,13 +293,12 @@ function step(dt) {
   if (!holding && S.was && S.holdT > .15) S.subA = Math.max(S.subA, .35 + .65 * Math.min(1, S.holdT / 2.5));
   if (!holding) S.holdT = 0;
   S.was = holding;
-  // left alone, the night still has its own substorms now and then
   S.autoT -= dt; if (S.autoT < 0) { S.autoT = 70 + 90 * Math.random(); S.subA = Math.max(S.subA, .5 + .3 * Math.random()); }
   S.subA *= Math.exp(-dt / 1.6);
   S.sub += (S.subA - S.sub) * Math.min(dt * (S.subA > S.sub ? 2.5 : .3), 1);
-  S.life = Math.max(.25, Math.min(1, S.life + dt * (.25 * S.sub + .03 * (.7 - S.life))));
+  S.life = Math.max(.25, Math.min(1, S.life + dt * (.25 * S.sub + .03 * (.72 - S.life))));
   S.time += dt; S.tm += dt * (.6 + .9 * S.sub);
-  S.trav += dt * 7.66;            // the station's speed, km per second
+  S.trav += dt * 7.66;
 }
 
 let hintT = 10;
@@ -368,48 +307,400 @@ $('noteBtn').addEventListener('click', () => $('note').classList.toggle('on'));
 function toggleFs() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
 $('fsBtn').addEventListener('click', toggleFs);
 
-let scale = .6;                       // the view is soft anyway (glow, defocus); drawing fewer pixels keeps the fans quiet
+window.ISS = { view, S, frameOn, draw: null, resize: null, setCupola: null };
+let scale = 1.0;
 function resize() {
-  const pr = Math.min(devicePixelRatio || 1, 1) * scale;
+  const pr = Math.min(devicePixelRatio || 1, 1.45) * scale;
   cv.width = Math.round(innerWidth * pr); cv.height = Math.round(innerHeight * pr);
-  gl.viewport(0, 0, cv.width, cv.height); drawFrame();
+  gl.viewport(0, 0, cv.width, cv.height);
+  if (window.ISS.resize) window.ISS.resize();
 }
 addEventListener('resize', resize); resize();
+
 function render() {
   gl.uniform2f(U.uRes, cv.width, cv.height);
   gl.uniform1f(U.T, S.time); gl.uniform1f(U.uTm, S.tm); gl.uniform1f(U.uTrav, S.trav);
   gl.uniform1f(U.uYaw, view.yaw); gl.uniform1f(U.uPitch, view.pitch); gl.uniform1f(U.uFov, view.fov);
   gl.uniform1f(U.uSub, S.sub); gl.uniform1f(U.uHold, S.hold); gl.uniform1f(U.uLife, S.life);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  // the frame's inner edge takes the aurora's light
-  { const a = .10 + .14 * S.life + .25 * S.sub;   // the top of the window well catches the light from outside: mostly the Earth's grey-blue, a touch of the aurora's green
-    document.documentElement.style.setProperty('--rimTop', `rgb(${Math.round(34 + 8 * a)},${Math.round(40 + 22 * a)},${Math.round(48 + 10 * a)})`); }
+  if (window.ISS.draw) window.ISS.draw();
 }
+
 function film() {
-  const keep = scale; scale = Math.min(2, Math.max(1, devicePixelRatio || 1) * 1.5) / Math.min(devicePixelRatio || 1, 1); resize(); render();
+  const keepScale = scale, keepFrame = frameOn;
+  scale = 1.35;
+  if (window.ISS.setCupola) window.ISS.setCupola(false);
+  resize(); render();
   const d = new Date(), pad = (n) => String(n).padStart(2, '0');
-  cv.toBlob((b) => { if (b) { const a = document.createElement('a'); a.download = `station-aurora-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`; a.href = URL.createObjectURL(b); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } }, 'image/png');
-  scale = keep; resize();
+  cv.toBlob((b) => {
+    if (b) {
+      const a = document.createElement('a');
+      a.download = `station-aurora-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
+      a.href = URL.createObjectURL(b); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+  }, 'image/png');
+  scale = keepScale;
+  if (window.ISS.setCupola) window.ISS.setCupola(keepFrame);
+  resize(); render();
   const s = $('shutter'); s.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => s.classList.remove('on')));
 }
 $('filmBtn').addEventListener('click', film);
 
 let last = performance.now(), lastDraw = 0, ft = 33, adaptT = 0;
 function frame(now) {
-  if (!test && now - lastDraw < 40) { requestAnimationFrame(frame); return; }
+  if (!test && now - lastDraw < 30) { requestAnimationFrame(frame); return; }
   lastDraw = now;
   const dt = test ? 0 : Math.min((now - last) / 1000, .1); last = now;
   if (!document.hidden) {
     step(dt); render();
     if (hintT > 0) { hintT -= dt; if (hintT <= 0) hint(false); }
     ft += (dt * 1000 - ft) * .05; adaptT += dt;
-    if (!test && adaptT > 2) { adaptT = 0; const want = ft > 48 ? scale * .85 : ft < 46 ? Math.min(.7, scale * 1.08) : scale; if (Math.abs(want - scale) > .04) { scale = Math.max(.4, want); resize(); } }
+    if (!test && adaptT > 2.5) {
+      adaptT = 0;
+      const want = ft > 44 ? scale * .88 : ft < 34 ? Math.min(1.0, scale * 1.06) : scale;
+      if (Math.abs(want - scale) > .05) { scale = Math.max(.72, want); resize(); }
+    }
   }
   requestAnimationFrame(frame);
 }
 if (test) { hint(false); if (/[?&]note\b/.test(q)) $('note').classList.add('on'); }
 requestAnimationFrame(frame);
 })();
+</script>
+
+<script type="importmap">{ "imports": { "three": "/assets/vendor/three/three.module.min.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+
+const I = window.ISS;
+if (!I) throw new Error('no iss');
+const cvs = document.getElementById('cupola');
+const renderer = new THREE.WebGLRenderer({ canvas: cvs, alpha: true, antialias: true, preserveDrawingBuffer: true });
+renderer.setClearColor(0x000000, 0);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(60, 1, 0.03, 50);
+cam.rotation.order = 'YXZ';
+
+/* =========================================================================
+   REAL 3D ISS CUPOLA OBSERVATION MODULE
+   - Central wide trapezoidal bay window + angled left & right neighboring bay windows
+   - Deep machined aerospace aluminum window wells with rounded corners & bevel highlights
+   - Recessed bolted flanges, subtle astronaut handrail & fused-silica glass reflection
+   - Anchored in 3D space so looking around rotates naturally inside the Cupola dome!
+   ========================================================================= */
+const cupolaGroup = new THREE.Group();
+// Align the Cupola's main bay window with the initial orbital gaze (pitch = -24 deg)
+const BASE_PITCH = -24 * Math.PI / 180;
+cupolaGroup.rotation.order = 'YXZ';
+cupolaGroup.rotation.x = BASE_PITCH;
+scene.add(cupolaGroup);
+
+// Helper: rounded polygon contour points (for ISS Cupola trapezoidal window openings)
+function roundedPolyPoints(verts, radius, segsPerCorner = 10) {
+  const pts = [];
+  const n = verts.length;
+  for (let i = 0; i < n; i++) {
+    const prev = verts[(i - 1 + n) % n];
+    const curr = verts[i];
+    const next = verts[(i + 1) % n];
+    const v1 = [prev[0] - curr[0], prev[1] - curr[1]];
+    const v2 = [next[0] - curr[0], next[1] - curr[1]];
+    const l1 = Math.hypot(v1[0], v1[1]), l2 = Math.hypot(v2[0], v2[1]);
+    const u1 = [v1[0] / l1, v1[1] / l1], u2 = [v2[0] / l2, v2[1] / l2];
+    const r = Math.min(radius, l1 * 0.35, l2 * 0.35);
+    const p1 = [curr[0] + u1[0] * r, curr[1] + u1[1] * r];
+    const p2 = [curr[0] + u2[0] * r, curr[1] + u2[1] * r];
+    for (let s = 0; s <= segsPerCorner; s++) {
+      const t = s / segsPerCorner, it = 1 - t;
+      pts.push([
+        it * it * p1[0] + 2 * it * t * curr[0] + t * t * p2[0],
+        it * it * p1[1] + 2 * it * t * curr[1] + t * t * p2[1]
+      ]);
+    }
+  }
+  return pts;
+}
+
+// Authentic ISS Cupola fused-silica glass texture: crystal-clear corners, a few crisp hairline scratches,
+// subtle dried water-spot rings & sparse fine dust specks (no blurry corner haze)
+function makeCupolaGlassTex() {
+  const S = 1024;
+  const c = document.createElement('canvas'); c.width = S; c.height = S;
+  const ctx = c.getContext('2d');
+  let seed = 37;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+  // Subtle dried water-spot / condensation rings (thin crisp dried mineral rims, NOT blurry clouds)
+  const spots = [
+    [0.18, 0.24, 15], [0.22, 0.29, 7], [0.79, 0.21, 13], [0.83, 0.26, 6],
+    [0.15, 0.76, 11], [0.76, 0.78, 17], [0.81, 0.74, 8], [0.34, 0.82, 9],
+  ];
+  for (const [fx, fy, rad] of spots) {
+    const cx = S * fx, cy = S * fy;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rnd() * Math.PI);
+    ctx.scale(1.0 + (rnd() - 0.5) * 0.28, 1.0 + (rnd() - 0.5) * 0.28);
+    // Faint mineral residue inside
+    const fg = ctx.createRadialGradient(0, 0, rad * 0.2, 0, 0, rad);
+    fg.addColorStop(0, 'rgba(220, 234, 250, 0.004)');
+    fg.addColorStop(0.75, 'rgba(220, 234, 250, 0.018)');
+    fg.addColorStop(0.95, 'rgba(232, 242, 255, 0.095)');
+    fg.addColorStop(1, 'rgba(232, 242, 255, 0)');
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.fill();
+    // Crisp thin uneven dried rim
+    ctx.strokeStyle = `rgba(230, 240, 255, ${(0.075 + 0.055 * rnd()).toFixed(3)})`;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    const steps = 28;
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      const rr = rad * (0.92 + 0.09 * Math.sin(a * 3 + fx * 20) + 0.05 * Math.cos(a * 5 + fy * 17));
+      const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath(); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Restrained, crisp hairline scratches (16 fine marks, never cluttered)
+  for (let i = 0; i < 16; i++) {
+    const x = S * (0.08 + 0.84 * rnd()), y = S * (0.08 + 0.84 * rnd());
+    const ang = rnd() * Math.PI * 2, len = 18 + rnd() * 54;
+    ctx.lineWidth = 0.55 + rnd() * 0.45;
+    ctx.strokeStyle = `rgba(228, 238, 252, ${(0.055 + 0.075 * rnd()).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + Math.cos(ang + .10) * len * .5, y + Math.sin(ang + .10) * len * .5, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+    ctx.stroke();
+  }
+
+  // Sparse crisp micro-specks catching light
+  for (let i = 0; i < 68; i++) {
+    const x = S * (0.06 + 0.88 * rnd()), y = S * (0.06 + 0.88 * rnd());
+    const r = 0.45 + Math.pow(rnd(), 3.8) * 1.4;
+    const alpha = 0.07 + 0.28 * Math.pow(rnd(), 2.0);
+    ctx.fillStyle = `rgba(232, 242, 255, ${alpha.toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+const glassTex = makeCupolaGlassTex();
+
+// Build one complete 3D Cupola bay wall panel (machined aluminum frame + deep beveled well + bolts + glass + handrail)
+function buildCupolaBay({ topW, botW, h, wallW, wallH, withHandrail = false }) {
+  const g = new THREE.Group();
+
+  // Trapezoidal window opening (narrower at top like the real ISS Cupola!)
+  const innerVerts = [
+    [-topW / 2,  h / 2],
+    [ topW / 2,  h / 2],
+    [ botW / 2, -h / 2],
+    [-botW / 2, -h / 2],
+  ];
+  const outerVerts = innerVerts.map(([x, y]) => [x * 1.13, y * 1.15]);
+
+  // Solid dark anodized aerospace interior wall around the window aperture
+  const wallShape = new THREE.Shape();
+  wallShape.moveTo(-wallW / 2, -wallH / 2);
+  wallShape.lineTo( wallW / 2, -wallH / 2);
+  wallShape.lineTo( wallW / 2,  wallH / 2);
+  wallShape.lineTo(-wallW / 2,  wallH / 2);
+  wallShape.closePath();
+
+  const holePts = roundedPolyPoints(outerVerts, 0.085, 8);
+  const hole = new THREE.Path();
+  holePts.forEach(([x, y], i) => i ? hole.lineTo(x, y) : hole.moveTo(x, y));
+  hole.closePath();
+  wallShape.holes.push(hole);
+
+  const wallMat = new THREE.MeshStandardMaterial({
+    color: 0x050608, roughness: 0.96, metalness: 0.04
+  });
+  const wallMesh = new THREE.Mesh(new THREE.ShapeGeometry(wallShape, 1), wallMat);
+  wallMesh.position.z = 0.085;
+  g.add(wallMesh);
+
+  // Dead-matte dark anodized aerospace window well with ONLY a restrained hairline catch-light along the inner chamfer
+  const rings = [
+    { s: 1.135, r: 0.085, z: 0.085, lit: 0.03 },
+    { s: 1.105, r: 0.078, z: 0.095, lit: 0.06 },
+    { s: 1.072, r: 0.072, z: 0.082, lit: 0.10 },
+    { s: 1.040, r: 0.064, z: 0.048, lit: 0.16 },
+    { s: 1.014, r: 0.058, z: 0.010, lit: 0.24 },
+    { s: 1.003, r: 0.055, z: -0.018, lit: 0.52 }, // subtle crisp hairline lip right next to the glass pane
+    { s: 0.996, r: 0.052, z: -0.048, lit: 0.10 },
+  ];
+
+  const ringPts = rings.map(rk => roundedPolyPoints(innerVerts.map(([x, y]) => [x * rk.s, y * rk.s]), rk.r, 8));
+  const segs = ringPts[0].length;
+  const pos = [], col = [], idx = [];
+  for (let r = 0; r < rings.length; r++) {
+    const z = rings[r].z, lit = rings[r].lit;
+    for (let i = 0; i < segs; i++) {
+      const [x, y] = ringPts[r][i];
+      pos.push(x, y, z);
+      const topCatch = THREE.MathUtils.clamp((y / (h * 0.5)) * 0.25 + 0.72, 0.35, 1.0);
+      const v = 0.03 + lit * topCatch * 0.42;
+      col.push(v * 0.96, v * 0.98, v * 1.02);
+    }
+  }
+  for (let r = 0; r < rings.length - 1; r++) {
+    for (let i = 0; i < segs; i++) {
+      const ni = (i + 1) % segs;
+      const a = r * segs + i, b = r * segs + ni, c = (r + 1) * segs + ni, d = (r + 1) * segs + i;
+      idx.push(a, c, b, a, d, c);
+    }
+  }
+  const wellGeo = new THREE.BufferGeometry();
+  wellGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  wellGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  wellGeo.setIndex(idx);
+  wellGeo.computeVertexNormals();
+  // Ultra-matte anodized aluminum — no glossy cyberpunk hotspots!
+  const wellMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, vertexColors: true, roughness: 0.92, metalness: 0.08, side: THREE.DoubleSide
+  });
+  g.add(new THREE.Mesh(wellGeo, wellMat));
+
+  // Restrained dark-matte aerospace bolts along the flange
+  const boltGeo = new THREE.CylinderGeometry(0.0055, 0.0055, 0.006, 8);
+  boltGeo.rotateX(Math.PI / 2);
+  const boltMat = new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.85, metalness: 0.18 });
+  const flangePts = roundedPolyPoints(innerVerts.map(([x, y]) => [x * 1.105, y * 1.105]), 0.078, 4);
+  for (let i = 0; i < flangePts.length; i += 3) {
+    const b = new THREE.Mesh(boltGeo, boltMat);
+    b.position.set(flangePts[i][0], flangePts[i][1], 0.097);
+    g.add(b);
+  }
+
+  // Subtle dark-matte astronaut grab handrail tucked below the central bay window
+  if (withHandrail) {
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.86, metalness: 0.14 });
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, botW * 0.42, 16), railMat);
+    bar.rotation.z = Math.PI / 2;
+    bar.position.set(0, -h * 0.5 - 0.105, 0.145);
+    g.add(bar);
+    for (const sx of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.065, 12), railMat);
+      post.rotation.x = Math.PI / 2;
+      post.position.set(sx * botW * 0.19, -h * 0.5 - 0.105, 0.115);
+      g.add(post);
+    }
+  }
+
+  // Multi-pane fused-silica glass
+  const gPts = roundedPolyPoints(innerVerts, 0.054, 8);
+  const gShape = new THREE.Shape();
+  gPts.forEach(([x, y], i) => i ? gShape.lineTo(x, y) : gShape.moveTo(x, y));
+  gShape.closePath();
+  const gGeo = new THREE.ShapeGeometry(gShape);
+  const gPos = gGeo.attributes.position;
+  const uvs = [];
+  for (let i = 0; i < gPos.count; i++) {
+    uvs.push(gPos.getX(i) / botW + 0.5, gPos.getY(i) / h + 0.5);
+  }
+  gGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  const glassMesh = new THREE.Mesh(gGeo, new THREE.MeshBasicMaterial({
+    map: glassTex, transparent: true, opacity: 0.85, depthWrite: false
+  }));
+  glassMesh.position.z = -0.025;
+  g.add(glassMesh);
+
+  return g;
+}
+
+// Assemble the 3 visible Cupola bays with exact geometric miter width (2 * R * tan(angle/2) = 0.839) so adjacent walls meet seamlessly with zero overlap
+const BAY_DIST = 0.86;
+const BAY_ANGLE = 52 * Math.PI / 180;
+const EXACT_WALL_W = 2 * BAY_DIST * Math.tan(BAY_ANGLE / 2) - 0.002;
+const baySpecs = [
+  { ang: 0,          withHandrail: true },
+  { ang: -BAY_ANGLE, withHandrail: false },
+  { ang:  BAY_ANGLE, withHandrail: false },
+];
+for (const { ang, withHandrail } of baySpecs) {
+  const holder = new THREE.Group();
+  holder.rotation.y = ang;
+  const bay = buildCupolaBay({ topW: 0.54, botW: 0.66, h: 0.48, wallW: EXACT_WALL_W, wallH: 1.85, withHandrail });
+  bay.position.set(0, 0, -BAY_DIST);
+  holder.add(bay);
+  cupolaGroup.add(holder);
+}
+
+// Dark upper & lower Cupola dome ceiling/floor rings so tilting up/down stays inside the module
+const capMat = new THREE.MeshStandardMaterial({ color: 0x050608, roughness: 0.9, metalness: 0.2, side: THREE.DoubleSide });
+const topCap = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 4.5), capMat);
+topCap.rotation.x = Math.PI / 2;
+topCap.position.set(0, 0.72, -0.4);
+const botCap = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 4.5), capMat);
+botCap.rotation.x = -Math.PI / 2;
+botCap.position.set(0, -0.72, -0.4);
+cupolaGroup.add(topCap, botCap);
+
+cupolaGroup.visible = I.frameOn;
+I.setCupola = (v) => { cupolaGroup.visible = v; };
+
+/* =========================================================================
+   RESTRAINED MATTE LIGHTING INSIDE THE CUPOLA (no neon cyberpunk glare!)
+   ========================================================================= */
+const ambLight = new THREE.AmbientLight(0x141820, 0.45);
+scene.add(ambLight);
+
+// Soft, natural cool-white Earthlight catch on the matte window edge
+const earthBounce = new THREE.PointLight(0xc2d2e8, 0.26, 3.8, 1.6);
+earthBounce.position.set(0, -0.55, -1.55);
+cupolaGroup.add(earthBounce);
+
+// Very subtle whisper of aurora tint (never glowing neon)
+const auroraBounce = new THREE.PointLight(0x7ad6a8, 0.14, 3.8, 1.6);
+auroraBounce.position.set(0.15, 0.35, -1.65);
+cupolaGroup.add(auroraBounce);
+
+const cabinFill = new THREE.PointLight(0xd8dde6, 0.06, 2.5, 2.0);
+cabinFill.position.set(-0.3, 0.2, 0.5);
+cupolaGroup.add(cabinFill);
+
+/* =========================================================================
+   RENDER SYNC
+   ========================================================================= */
+I.resize = () => {
+  const pr = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(pr);
+  renderer.setSize(innerWidth, innerHeight, false);
+  cam.aspect = innerWidth / innerHeight;
+  cam.updateProjectionMatrix();
+};
+I.resize();
+
+I.draw = () => {
+  const v = I.view, S = I.S;
+  cam.fov = v.fov * 180 / Math.PI;
+  cam.updateProjectionMatrix();
+  // Rotate camera smoothly inside the 3D Cupola (gently damped vs full sky yaw/pitch so you stay framed nicely inside the dome)
+  cam.rotation.set(
+    BASE_PITCH + (v.pitch - BASE_PITCH) * 0.42,
+    v.yaw * 0.48,
+    0
+  );
+
+  // Very restrained aurora tint on the matte aluminum edge
+  const g = (.08 + .12 * S.life) * (1 + 2.0 * S.sub);
+  auroraBounce.intensity = 0.08 + g * 0.55;
+
+  renderer.render(scene, cam);
+};
+I.draw();
 </script>
 </body>
 </html>
