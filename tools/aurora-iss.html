@@ -488,68 +488,52 @@ function roundedPolyPoints(verts, radius, segsPerCorner = 10) {
   return pts;
 }
 
-// Authentic ISS Cupola fused-silica glass texture: crystal-clear corners, a few crisp hairline scratches,
-// subtle dried water-spot rings & sparse fine dust specks (no blurry corner haze)
+// Authentic ISS Cupola fused-silica glass texture: matching the Plane window's natural micro-speckle clusters
+// (fine dried condensation/micro-droplet clusters + restrained hairline scratches, zero circular rings, crystal-clear corners)
 function makeCupolaGlassTex() {
   const S = 1024;
   const c = document.createElement('canvas'); c.width = S; c.height = S;
   const ctx = c.getContext('2d');
-  let seed = 37;
+  let seed = 42;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
-  // Subtle dried water-spot / condensation rings (thin crisp dried mineral rims, NOT blurry clouds)
-  const spots = [
-    [0.18, 0.24, 15], [0.22, 0.29, 7], [0.79, 0.21, 13], [0.83, 0.26, 6],
-    [0.15, 0.76, 11], [0.76, 0.78, 17], [0.81, 0.74, 8], [0.34, 0.82, 9],
+  // 3 natural organic clusters of ultra-fine dried condensation / micro-droplet specks (same style as Plane window)
+  const clusters = [
+    { cx: 0.24, cy: 0.72, rx: 115, ry: 72, count: 220, alpha: 0.28 },
+    { cx: 0.77, cy: 0.28, rx: 95,  ry: 62, count: 160, alpha: 0.24 },
+    { cx: 0.68, cy: 0.79, rx: 80,  ry: 48, count: 110, alpha: 0.22 },
   ];
-  for (const [fx, fy, rad] of spots) {
-    const cx = S * fx, cy = S * fy;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(rnd() * Math.PI);
-    ctx.scale(1.0 + (rnd() - 0.5) * 0.28, 1.0 + (rnd() - 0.5) * 0.28);
-    // Faint mineral residue inside
-    const fg = ctx.createRadialGradient(0, 0, rad * 0.2, 0, 0, rad);
-    fg.addColorStop(0, 'rgba(220, 234, 250, 0.004)');
-    fg.addColorStop(0.75, 'rgba(220, 234, 250, 0.018)');
-    fg.addColorStop(0.95, 'rgba(232, 242, 255, 0.095)');
-    fg.addColorStop(1, 'rgba(232, 242, 255, 0)');
-    ctx.fillStyle = fg;
-    ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.fill();
-    // Crisp thin uneven dried rim
-    ctx.strokeStyle = `rgba(230, 240, 255, ${(0.075 + 0.055 * rnd()).toFixed(3)})`;
-    ctx.lineWidth = 0.9;
-    ctx.beginPath();
-    const steps = 28;
-    for (let i = 0; i <= steps; i++) {
-      const a = (i / steps) * Math.PI * 2;
-      const rr = rad * (0.92 + 0.09 * Math.sin(a * 3 + fx * 20) + 0.05 * Math.cos(a * 5 + fy * 17));
-      const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  for (const cl of clusters) {
+    for (let i = 0; i < cl.count; i++) {
+      const a = rnd() * Math.PI * 2;
+      const rad = Math.pow(rnd(), 1.85);
+      const x = S * cl.cx + Math.cos(a) * rad * cl.rx;
+      const y = S * cl.cy + Math.sin(a) * rad * cl.ry;
+      const r = 0.4 + Math.pow(rnd(), 3.4) * 1.75;
+      const alpha = (0.035 + cl.alpha * rnd()) * (1 - rad * 0.92);
+      ctx.fillStyle = `rgba(224, 236, 255, ${alpha.toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.closePath(); ctx.stroke();
-    ctx.restore();
   }
 
-  // Restrained, crisp hairline scratches (16 fine marks, never cluttered)
+  // Sparse fine pinpoint specks across the pane
+  for (let i = 0; i < 85; i++) {
+    const x = S * (0.08 + 0.84 * rnd()), y = S * (0.08 + 0.84 * rnd());
+    const r = 0.35 + Math.pow(rnd(), 3.6) * 1.15;
+    ctx.fillStyle = `rgba(228, 238, 255, ${(0.04 + 0.16 * rnd()).toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Restrained, crisp hairline scratches (16 fine marks)
   for (let i = 0; i < 16; i++) {
     const x = S * (0.08 + 0.84 * rnd()), y = S * (0.08 + 0.84 * rnd());
-    const ang = rnd() * Math.PI * 2, len = 18 + rnd() * 54;
-    ctx.lineWidth = 0.55 + rnd() * 0.45;
-    ctx.strokeStyle = `rgba(228, 238, 252, ${(0.055 + 0.075 * rnd()).toFixed(3)})`;
+    const ang = rnd() * Math.PI * 2, len = 16 + rnd() * 52;
+    ctx.lineWidth = 0.55 + rnd() * 0.4;
+    ctx.strokeStyle = `rgba(220, 234, 252, ${(0.035 + 0.055 * rnd()).toFixed(3)})`;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(x + Math.cos(ang + .10) * len * .5, y + Math.sin(ang + .10) * len * .5, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+    ctx.quadraticCurveTo(x + Math.cos(ang + .12) * len * .5, y + Math.sin(ang + .12) * len * .5, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
     ctx.stroke();
-  }
-
-  // Sparse crisp micro-specks catching light
-  for (let i = 0; i < 68; i++) {
-    const x = S * (0.06 + 0.88 * rnd()), y = S * (0.06 + 0.88 * rnd());
-    const r = 0.45 + Math.pow(rnd(), 3.8) * 1.4;
-    const alpha = 0.07 + 0.28 * Math.pow(rnd(), 2.0);
-    ctx.fillStyle = `rgba(232, 242, 255, ${alpha.toFixed(3)})`;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   }
 
   const tex = new THREE.CanvasTexture(c);
